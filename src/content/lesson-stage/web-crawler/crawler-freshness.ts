@@ -101,7 +101,7 @@ export const crawlerFreshnessStage: StageScene = {
     },
     {
       title: "A 304 means no new body, still scheduled",
-      short: "304",
+      short: "Not modified",
       text: "Next, example.org/about. The Fetch worker sends a conditional request, If-None-Match with the stored ETag, and the server answers 304 Not Modified without a body, saving the bandwidth of resending it. Crawl history logs /about visit 25 as same, and the URL stays in the schedule.",
       focus: ["frontier", "fetcher", "host", "history"],
       frame: ["frontier", "planner", "fetcher", "host", "history"],
@@ -135,7 +135,7 @@ export const crawlerFreshnessStage: StageScene = {
         { type: "state", node: "frontier", light: "idle", readout: "", with: true },
         { type: "bracket", log: "news", id: "rule", from: 21, to: 24, label: "last 4 changed" },
         { type: "bracket", log: "about", id: "rule", from: 21, to: 25, label: "5 unchanged", gap: 120 },
-        { type: "packet", path: ["history", "planner"], label: "visits" },
+        { type: "packet", path: ["history", "planner"], label: "visits", kind: "work" },
         { type: "state", node: "planner", light: "on" },
         // no label: the chips, facts and changes carry 12 h and 2 days
         { type: "packet", path: ["planner", "frontier"], label: "", kind: "work" },
@@ -149,7 +149,7 @@ export const crawlerFreshnessStage: StageScene = {
       text: "Across the whole crawl, recrawling 10 million pages a day takes about 116 fetches a second, nearly a third of a 386-per-second crawl: 3 in every 10 fetches here, in blue. That share finds no new pages, so the budget decides how far adapting goes.",
       focus: ["frontier", "planner", "fetcher", "host"],
       frame: ["frontier", "planner", "fetcher", "host", "history"],
-      facts: [["Recrawls", "10 million pages a day"], ["That is", "≈ 116 of 386 fetches/s"]],
+      facts: [["Recrawls", "10 million pages a day"], ["That is", "about 116 of 386 fetches/s"]],
       metrics: { recrawl: { n: 116, unit: " of 386/s" } },
       changes: ["+ 116 recrawls/s of 386/s", "~ Fewer fetches for new pages"],
       events: [
@@ -206,8 +206,8 @@ export const crawlerFreshnessStage: StageScene = {
         // the first dates get through; the next is stopped short of the closed filter, with an ×
         { type: "packet", path: ["fetcher", "filter", "frontier"], label: "", kind: "hot" },
         { type: "packet", path: ["fetcher", "filter", "frontier"], label: "", kind: "hot", gap: 120 },
-        { type: "state", node: "filter", light: "hot", opts: { open: false } },
-        { type: "note", node: "filter", text: "/cal/* capped", tone: "hot", with: true },
+        { type: "state", node: "filter", light: "on", opts: { open: false } },
+        { type: "note", node: "filter", text: "/cal/* capped", with: true },
         { type: "packet", path: ["fetcher", "filter"], label: "/cal/2031-04-20", kind: "hot", lost: true },
       ],
     },

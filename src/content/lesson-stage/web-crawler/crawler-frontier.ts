@@ -88,7 +88,7 @@ export const crawlerFrontierStage: StageScene = {
       text: "Held to host A’s 1 request a second instead, the 10,000 URLs need about 2.8 hours. The Fetch worker sits blocked between requests, and host B’s links, with any important page found later, wait behind them the whole time.",
       focus: ["fifo", "fetcher", "host"],
       frame: ["parser", "fifo", "fetcher", "host"],
-      facts: [["10,000 URLs", "≈ 2.8 hours"], ["Host B", "waits behind"]],
+      facts: [["10,000 URLs", "about 2.8 hours"], ["Host B", "waits behind"]],
       metrics: { drain: "2.8 h" },
       changes: ["~ Host A held to 1 request/s", "~ Worker blocked between requests", "~ Host B waits about 2.8 hours"],
       events: [

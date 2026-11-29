@@ -21,13 +21,15 @@ export const crawlerPipelineStage: StageScene = {
   // No step sets `frame`: a wide screen keeps the whole loop in view, and a phone frames each step's focus, so its
   // labels keep their size. A step whose focus spans all three rows uses readouts or notes, not both, so the rows fit
   // a 375×667 phone; the Page store speaks through readouts, since a note over it would cover the Parser's tag.
+  // The Link filter rests open, as it does in dedup and freshness; it lets some links through in step 4 and none in
+  // step 7, where all 40 are already seen or queued.
   nodes: [
     { id: "frontier", role: "frontier", label: "URL frontier", detail: "durable list", at: [0, 0], opts: { count: 3, items: 3 } },
     { id: "fetcher", role: "fetcher", label: "Fetch worker", detail: "leases a URL", at: [1, 0] },
     { id: "host", role: "external", label: "Web host", detail: "example.org", at: [1, 1.5] },
     { id: "parser", role: "worker", label: "Parser", detail: "finds links", at: [2, 0] },
     { id: "store", role: "storage", label: "Page store", detail: "document sink", at: [2, 1.5] },
-    { id: "filter", role: "gate", label: "Link filter", detail: "seen + scope", at: [1.8, -1.4] },
+    { id: "filter", role: "gate", label: "Link filter", detail: "seen + scope", at: [1.8, -1.4], opts: { open: true } },
   ],
   links: [
     { from: "frontier", to: "fetcher" },
@@ -106,7 +108,7 @@ export const crawlerPipelineStage: StageScene = {
       metrics: { lease: "complete" },
       changes: ["+ Document in the Page store", "~ Lease complete"],
       events: [
-        { type: "state", node: "filter", light: "idle", readout: "", opts: { open: false } },
+        { type: "state", node: "filter", light: "idle", readout: "", opts: { open: true } },
         { type: "packet", path: ["parser", "store"], label: "document", kind: "work" },
         // the store's light says it: a note over the store covers the Parser's tag on a wide screen, and a readout
         // with the frontier's note would shrink a 375×667 phone's labels
@@ -152,7 +154,7 @@ export const crawlerPipelineStage: StageScene = {
         { type: "packet", path: ["parser", "filter"], label: "40 links", with: true },
         // readouts, not notes: all three phone rows are framed, and the Lease metric says the lease is complete
         { type: "state", node: "store", readout: "still 1 copy" },
-        { type: "state", node: "filter", light: "on", readout: "already queued", with: true },
+        { type: "state", node: "filter", light: "on", readout: "already queued", opts: { open: false }, with: true },
         { type: "packet", path: ["fetcher", "frontier"], label: "lease complete", kind: "quiet" },
         { type: "state", node: "frontier", light: "idle", readout: "", opts: { mark: undefined } },
         { type: "state", nodes: ["fetcher", "parser"], light: "idle", with: true },

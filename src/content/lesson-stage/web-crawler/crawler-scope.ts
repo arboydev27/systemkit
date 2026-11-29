@@ -81,7 +81,7 @@ export const crawlerScopeStage: StageScene = {
       short: "Count fetches",
       text: "Capacity starts with attempts, not just stored pages. As an illustration, 600 million fetches a month is roughly 230 fetches a second on average over 30 days. Each attempt costs a request, whether or not its page is kept.",
       focus: ["frontier", "fetcher", "host"],
-      facts: [["Per month", "600 million"], ["Average", "≈ 230/s over 30 days"]],
+      facts: [["Per month", "600 million"], ["Average", "about 230/s over 30 days"]],
       metrics: { fetches: { n: 230, unit: "/s" } },
       changes: ["+ 600 million fetches a month", "~ About 230 fetches/s"],
       events: [
@@ -97,8 +97,8 @@ export const crawlerScopeStage: StageScene = {
       text: "If pages average 150 KB, 230 fetches a second download about 35 MB a second, or about 280 Mbit/s. Over a month that is 90 TB of raw bytes, before anything is kept.",
       // The same camera as the last step on a phone: requests still go out, and each brings a page back.
       focus: ["frontier", "fetcher", "host"],
-      facts: [["Average page", "150 KB"], ["Download", "≈ 35 MB/s"], ["A month", "90 TB raw"]],
-      metrics: { bw: { n: 280, unit: " Mbit/s" }, bytes: { n: 90, unit: " TB/mo" } },
+      facts: [["Average page", "150 KB"], ["Download", "about 35 MB/s"], ["A month", "90 TB raw"]],
+      metrics: { bw: { n: 280, unit: " Mbit/s" }, bytes: { n: 90, unit: " TB/month" } },
       changes: ["+ About 35 MB/s, 280 Mbit/s", "+ 90 TB of raw bytes a month"],
       events: [
         { type: "packet", path: ["host", "fetcher"], label: "150 KB page", kind: "response" },

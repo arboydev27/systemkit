@@ -95,7 +95,7 @@ export const crawlerDedupStage: StageScene = {
         { type: "packet", path: ["filter", "seen", "filter", "frontier"], label: "3 new URLs", kind: "work" },
         { type: "state", node: "seen", light: "work", opts: { level: 0.5 }, with: true },
         { type: "state", node: "frontier", light: "on", opts: { items: 3 } },
-        { type: "packet", path: ["parser", "filter", "seen"], label: "http://example.com/b", lost: true },
+        { type: "packet", path: ["parser", "filter", "seen"], label: "http://example.com/b", kind: "quiet", lost: true },
         { type: "note", node: "seen", text: "seen: dropped" },
       ],
     },

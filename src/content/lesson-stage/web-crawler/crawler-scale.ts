@@ -9,7 +9,7 @@ import type { StageScene } from "../../../lib/lesson-stage/types";
 // fetching at 12:00:02. Replayed without the save, B fetches at
 // 12:00:01, two fetches inside one 2-second window. Then pages go to the Page store under stable keys before a durable
 // index event goes out, and last the lesson's scenario: more workers raise total fetches, but example.org stays at
-// 1 per 2 s and its queue ages, which per-host signals in Crawl health show before total QPS does.
+// 1 per 2 s and its queue ages, which per-host signals in Monitoring show before total QPS does.
 export const crawlerScaleStage: StageScene = {
   id: "crawler-scale",
   intro: "Watch example.org get one scheduler as its owner, change owners when a shard joins, and stay polite through the handover.",
@@ -23,9 +23,9 @@ export const crawlerScaleStage: StageScene = {
   // the host a little late and up the diagonal: Scheduler B's notes and pill then stay clear of the workers' tag. The
   // router's numbers are notes over it, since a pill beside it would sit under Scheduler A's tag. The Page store and
   // Index events take the host's tier in step 6. In step 7 Scheduler A leaves, so Scheduler B's queue note has room, and
-  // Crawl health stands beside the host. The schedulers have no link of their own: the handover rides through the Host
+  // Monitoring stands beside the host. The schedulers have no link of their own: the handover rides through the Host
   // router, which on a phone keeps one clean fork instead of a cable looping round the row. At most five parts at once.
-  // Phone rows: Host router | Scheduler A, Scheduler B | Fetch workers | Web host (+ Crawl health), or Page store + Index events.
+  // Phone rows: Host router | Scheduler A, Scheduler B | Fetch workers | Web host (+ Monitoring), or Page store + Index events.
   nodes: [
     { id: "router", role: "router", label: "Host router", detail: "hash(host) → shard", at: [0, 0], opts: { count: 4, mark: 1 } },
     { id: "schedA", role: "frontier", label: "Scheduler A", detail: "1 of 20 shards", at: [0.9, -0.9], opts: { count: 3, items: 2 } },
@@ -34,7 +34,7 @@ export const crawlerScaleStage: StageScene = {
     { id: "host", role: "external", label: "Web host", detail: "example.org", at: [3.2, -0.6] },
     { id: "store", role: "storage", label: "Page store", detail: "stable keys", at: [3.2, -1.4], appear: 5 },
     { id: "events", role: "queue", label: "Index events", detail: "durable handoff", at: [3.2, 0.5], appear: 5, opts: { items: 0 } },
-    { id: "health", role: "monitor", label: "Crawl health", detail: "per-host signals", at: [3.2, 1.0], appear: 6 },
+    { id: "health", role: "monitor", label: "Monitoring", detail: "per-host signals", at: [3.2, 1.0], appear: 6 },
   ],
   links: [
     { from: "router", to: "schedA" },
@@ -102,7 +102,7 @@ export const crawlerScaleStage: StageScene = {
         { type: "state", node: "host", light: "idle", readout: "", with: true },
         { type: "state", node: "router", light: "on", opts: { mark: 2 } },
         { type: "note", node: "router", text: "20 → 21", with: true },
-        { type: "packet", path: ["router", "schedB"], label: "≈5% of hosts" },
+        { type: "packet", path: ["router", "schedB"], label: "5% of hosts" },
         { type: "state", node: "schedB", light: "on" },
         { type: "note", node: "schedB", text: "gets example.org", with: true },
       ],
@@ -175,7 +175,7 @@ export const crawlerScaleStage: StageScene = {
     {
       title: "Watch per-host signals, not total QPS",
       short: "Per-host signals",
-      text: "More workers raise total fetches a second, but example.org still allows 1 per 2 s, so its queue in Scheduler B ages. Crawl health watches queue age by priority, change-detection lag and per-host request rates. These show the host falling behind before total QPS does.",
+      text: "More workers raise total fetches a second, but example.org still allows 1 per 2 s, so its queue in Scheduler B ages. Monitoring watches queue age by priority, change-detection lag and per-host request rates. These show the host falling behind before total QPS does.",
       focus: ["schedB", "fetcher", "host", "health"],
       frame: ["schedB", "fetcher", "host", "health"],
       facts: [["Fleet", "more fetches/s"], ["example.org", "still 1 per 2 s"]],
