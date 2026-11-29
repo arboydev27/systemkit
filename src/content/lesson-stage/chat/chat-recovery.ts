@@ -127,14 +127,14 @@ export const chatRecoveryStage: StageScene = {
     {
       title: "The phone drops the repeat by its ID",
       short: "Drop the repeat",
-      text: "Worker 2 pushes “lunch?” to both devices. Ben’s phone already has message 1042, so it drops the repeat; his laptop gets its first copy. Worker 2 then acknowledges the job, and the Delivery queue is done with it.",
+      text: "Worker 2 pushes “lunch?” to both devices. Ben’s phone already has message 1042, so it drops the repeat; his laptop gets its first copy. That makes the push idempotent: twice gives the same result as once. Worker 2 then acknowledges the job.",
       focus: ["jobs", "worker2", "benPhone", "benLaptop"],
       metrics: { pushes: 3, devices: { n: 2, unit: " of 2" } },
       changes: ["~ Phone drops the repeat", "+ Laptop: first copy", "~ Job 1042 acknowledged"],
       events: [
         { type: "packet", path: ["worker2", "benPhone"], label: "lunch?", kind: "work" },
         { type: "packet", path: ["worker2", "benLaptop"], label: "lunch?", kind: "work", with: true },
-        { type: "note", node: "benPhone", text: "1042 known: dropped" },
+        { type: "note", node: "benPhone", text: "repeat dropped" },
         { type: "state", node: "benLaptop", light: "work", with: true },
         { type: "note", node: "benLaptop", text: "first copy", tone: "work", with: true },
         // the ack is a note and a readout, not a message: a resting message would crowd the notes under reduced motion

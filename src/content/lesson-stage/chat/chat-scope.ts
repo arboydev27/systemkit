@@ -106,7 +106,7 @@ export const chatScopeStage: StageScene = {
       frame: ["users", "chat", "history", "gw"],
       facts: [["Daily users", "30 million"], ["At peak", "10% connected"], ["Devices", "1.5 each"]],
       metrics: { sockets: "4.5M" },
-      changes: ["− Ana’s and Ben’s devices", "+ 30 million daily users", "~ Gateway becomes a fleet", "~ 30M × 10% × 1.5 = 4.5M sockets"],
+      changes: ["− Ana’s and Ben’s devices", "+ 30 million daily users", "~ Gateway becomes a fleet", "+ 4.5M open sockets at peak"],
       events: [
         { type: "hide", nodes: ["ana", "benPhone", "benLaptop"] },
         { type: "show", nodes: ["users"] },

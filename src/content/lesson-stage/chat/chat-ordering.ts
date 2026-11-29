@@ -154,6 +154,7 @@ export const chatOrderingStage: StageScene = {
             events: [
               { type: "state", node: "seq", label: "Snowflake IDs", detail: "time-sortable", light: "work", tone: "" },
               { type: "state", node: "benPhone", detail: "fetches by range", with: true },
+              { type: "state", node: "history", detail: "conversation + ID", with: true },
               { type: "cursor", log: "byPos", id: "benPhone", at: null, with: true },
               { type: "packet", path: ["benPhone", "history"], label: "fetch by range" },
               { type: "note", node: "benPhone", text: "gap: skipped or lost?", with: true },
@@ -165,6 +166,7 @@ export const chatOrderingStage: StageScene = {
             events: [
               { type: "state", node: "seq", label: "Sequencer", detail: "next position", light: "on", tone: "" },
               { type: "state", node: "benPhone", detail: "has 40 to 43", with: true },
+              { type: "state", node: "history", detail: "conversation + seq", with: true },
               { type: "cursor", log: "byPos", id: "benPhone", at: 43, label: "Ben's phone", with: true },
               { type: "note", node: "benPhone", text: "gap means missing" },
             ],

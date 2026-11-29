@@ -167,7 +167,7 @@ export const chatTransportStage: StageScene = {
             events: [
               { type: "state", node: "gw", light: "work", readout: "", opts: { items: 1 } },
               { type: "state", node: "benLaptop", detail: "game lobby", light: "work", with: true },
-              { type: "stream", every: 260, routes: [{ path: ["chat", "gw", "benLaptop"], kind: "work" }, { path: ["benLaptop", "gw"], kind: "work" }] },
+              { type: "stream", every: 260, routes: [{ path: ["chat", "gw", "benLaptop"], kind: "work" }, { path: ["benLaptop", "gw"] }] },
               { type: "note", node: "benLaptop", text: "lobby: every second", with: true },
             ],
           },
