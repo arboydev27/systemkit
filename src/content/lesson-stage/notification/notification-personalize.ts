@@ -69,7 +69,7 @@ export const notificationPersonalizeStage: StageScene = {
     {
       title: "Render a versioned template within limits",
       short: "Render v3",
-      text: "The Resolver renders Template v3 with validated data for push. Untrusted fields are escaped, and the text fits Apple’s 4 KB limit for a standard push payload, with no secrets on the lock screen. An SMS would have to fit a 160-character segment.",
+      text: "The Resolver renders Template v3 with validated data for push. Untrusted fields are escaped, and the text fits Apple’s 4 KB limit for a standard push payload, with no secrets on the lock screen. One GSM-encoded SMS segment holds 160 characters.",
       focus: ["resolver", "template"],
       facts: [["Push payload", "4 KB max"], ["SMS segment", "160 characters"]],
       changes: ["+ Template v3", "+ Push text, fields escaped"],
@@ -102,7 +102,7 @@ export const notificationPersonalizeStage: StageScene = {
     {
       title: "A rejected token is removed",
       short: "Bad token",
-      text: "The Push worker sends both to the Push service, which accepts the phone’s token and rejects the tablet’s as invalid. The worker removes the tablet token from Preferences. One token is left, so the next event creates one attempt.",
+      text: "The Push worker sends both attempts to the Push service, which accepts the phone’s token and rejects the tablet’s as invalid. The worker removes the tablet token from Preferences. One token is left, so the next event creates one attempt.",
       focus: ["pushw", "push", "prefs"],
       facts: [["Phone token", "accepted"], ["Tablet token", "invalid, removed"]],
       metrics: { tokens: 1 },

@@ -30,8 +30,8 @@ export const notificationIngestStage: StageScene = {
   steps: [
     {
       title: "The API checks the caller and assigns an ID",
-      short: "Check",
-      text: "Product service submits receipt intent evt-4416: recipient, category, template version, parameters and send time. Notification API authenticates the caller, checks schema and authorization, and assigns a stable notification ID, n-9300. An open endpoint would invite spam and costly provider calls.",
+      short: "Check the caller",
+      text: "The Product service submits receipt intent evt-4416: recipient, category, template version, parameters and send time. The Notification API authenticates the caller, checks schema and authorization, and assigns a stable notification ID, n-9300. An open endpoint would invite spam and costly provider calls.",
       facts: [["Event ID", "evt-4416"], ["Notification ID", "n-9300"]],
       metrics: { intents: 0 },
       changes: ["+ Intent evt-4416", "+ Notification ID n-9300"],
@@ -43,8 +43,8 @@ export const notificationIngestStage: StageScene = {
     },
     {
       title: "Store the intent, then acknowledge it",
-      short: "Persist",
-      text: "Notification API writes n-9300 to Notification DB before it answers. Only then does Product service get 202 Accepted, so a crash after the answer can’t lose the intent: a durable copy already exists.",
+      short: "Persist first",
+      text: "The Notification API writes n-9300 to Notification DB before it answers. Only then does the Product service get 202 Accepted, so a crash after the answer can’t lose the intent: a durable copy already exists.",
       metrics: { intents: 1 },
       changes: ["+ n-9300 in Notification DB", "+ 202 Accepted, after the write"],
       events: [
@@ -58,8 +58,8 @@ export const notificationIngestStage: StageScene = {
     },
     {
       title: "Refund and outbox row commit together",
-      short: "Outbox",
-      text: "A refund and its notice must not part ways. Product service writes the refund and an outbox row for evt-4417 to Product DB in one transaction: both commit, or neither does. Product DB now holds 1 unsent row.",
+      short: "Outbox row",
+      text: "A refund and its notice must not part ways. The Product service writes the refund and an outbox row for evt-4417 to Product DB in one transaction: both commit, or neither does. Product DB now holds 1 unsent row.",
       focus: ["product", "productdb"],
       facts: [["Event ID", "evt-4417"], ["One commit", "refund + outbox row"]],
       metrics: { publishes: 0, unsent: 1 },
@@ -75,8 +75,8 @@ export const notificationIngestStage: StageScene = {
     },
     {
       title: "The process dies; the outbox row survives",
-      short: "Crash",
-      text: "Product service dies before the notice is published. The outbox row committed with the refund, so Product DB still holds it: 1 unsent row for evt-4417, waiting for something to publish it.",
+      short: "Row survives",
+      text: "The Product service dies before the notice is published. The outbox row committed with the refund, so Product DB still holds it: 1 unsent row for evt-4417, waiting for something to publish it.",
       focus: ["product", "productdb"],
       changes: ["− Product service crashes before publishing", "~ Outbox row still in Product DB"],
       events: [
@@ -88,8 +88,8 @@ export const notificationIngestStage: StageScene = {
     },
     {
       title: "The dispatcher publishes, then dies too",
-      short: "Publish",
-      text: "With Product service still down, Dispatcher finds the unsent row and publishes evt-4417, and Notification API stores it as n-9301. Then Dispatcher dies before marking the row sent, so Product DB still counts 1 unsent row.",
+      short: "Dispatcher dies",
+      text: "With the Product service still down, the Dispatcher finds the unsent row and publishes evt-4417, and the Notification API stores it as n-9301. Then the Dispatcher dies before marking the row sent, so Product DB still counts 1 unsent row.",
       focus: ["productdb", "dispatcher", "api", "store"],
       facts: [["Published", "evt-4417, once"], ["Stored as", "n-9301"]],
       metrics: { publishes: 1, intents: 2 },
@@ -107,8 +107,8 @@ export const notificationIngestStage: StageScene = {
     },
     {
       title: "The resend is dropped by its event ID",
-      short: "Dedupe",
-      text: "Restarted, Dispatcher still sees the unsent row and publishes evt-4417 again. Notification DB already holds that event ID, so Notification API drops the copy. Dispatcher marks the row sent: 2 publishes, still 2 intents.",
+      short: "Copy dropped",
+      text: "Restarted, the Dispatcher still sees the unsent row and publishes evt-4417 again. Notification DB already holds that event ID, so the Notification API drops the copy. The Dispatcher marks the row sent: 2 publishes, still 2 intents.",
       focus: ["productdb", "dispatcher", "api", "store"],
       facts: [["Published", "evt-4417, twice"], ["Stored", "n-9301, once"]],
       metrics: { publishes: 2, unsent: 0 },
@@ -124,8 +124,8 @@ export const notificationIngestStage: StageScene = {
     },
     {
       title: "The cost: a table to purge, a job to run",
-      short: "Cost",
-      text: "Sent rows stay in Product DB until something purges them, and Dispatcher is one more process to run. A disposable notice such as “your friend is online” may not justify that, so it goes straight to Notification API.",
+      short: "Outbox cost",
+      text: "Sent rows stay in Product DB until something purges them, and the Dispatcher is one more process to run. A disposable notice such as “your friend is online” may not justify that, so it goes straight to the Notification API.",
       facts: [["To purge", "sent outbox rows"], ["To run", "a dispatcher"]],
       changes: ["~ Product service back up", "~ Sent rows wait to be purged", "~ Dispatcher, one more job to run", "+ Friend online, without an outbox"],
       events: [
@@ -143,7 +143,7 @@ export const notificationIngestStage: StageScene = {
     {
       title: "Separate queues keep SMS trouble from email",
       short: "Channel queues",
-      text: "Notification API queues work per channel, each with its own workers. By channel: the SMS provider is down, so only SMS backs up and email keeps flowing. One shared: email waits behind stuck SMS work. Queues still need monitoring and backpressure; queued isn’t delivered.",
+      text: "The Notification API queues work per channel, each with its own workers. By channel: the SMS provider is down, so only SMS backs up and email keeps flowing. One shared: email waits behind stuck SMS work. Queues still need monitoring and backpressure; queued isn’t delivered.",
       focus: ["api", "emailq", "smsq", "emailw", "smsw"],
       frame: ["api", "emailq", "smsq", "emailw", "smsw"],
       changes: ["~ Queues: per channel or one shared", "~ Workers: per channel or shared"],

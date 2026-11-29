@@ -75,7 +75,7 @@ export const notificationPacingStage: StageScene = {
       focus: ["campq", "receiptq", "quota", "emailp"],
       facts: [["Quota", "2,000/s"], ["Receipts", "200/s reserved"], ["Campaign", "1,800/s"]],
       metrics: { rate: { n: 1800, unit: "/s" } },
-      changes: ["+ Receipts queue", "+ Quota: 2,000 sends/s", "~ 200/s kept for receipts"],
+      changes: ["+ Receipts queue", "~ 200 of 2,000/s kept for receipts", "~ Campaign gets 1,800/s"],
       events: [
         { type: "hide", nodes: ["scheduler", "freqcap"] },
         { type: "show", nodes: ["receiptq"], with: true },
@@ -93,7 +93,7 @@ export const notificationPacingStage: StageScene = {
     {
       title: "1.2 million at 1,800/s: about 11 minutes",
       short: "11 minutes",
-      text: "The campaign leaves as 900 sends every half second, 1,800 a second, so 1.2 million take about 11 minutes: fine for marketing, unacceptable for a login code. Batches stay small enough for retries and per-recipient status. A list well within the quota may need no scheduler.",
+      text: "At 900 sends every half second, 1,800 a second, the campaign’s 1.2 million take about 11 minutes: fine for marketing, unacceptable for a login code. Batches stay small enough for retries and per-recipient status; a list well within the quota may need no scheduler.",
       focus: ["campq", "receiptq", "quota", "emailp"],
       facts: [["Batch", "900 every 0.5 s"], ["Time", "1.2M ÷ 1,800/s: about 11 min"]],
       metrics: { done: { n: 11, unit: " min" } },

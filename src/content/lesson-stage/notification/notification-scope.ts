@@ -37,7 +37,7 @@ export const notificationScopeStage: StageScene = {
       text: "Take 2 million users who each receive 3 notifications a day: 6 million a day. Divided by the 86,400 seconds in a day, that averages about 70 a second through the Notification API.",
       metrics: { rate: { n: 70, unit: "/s" } },
       facts: [["Per day", "2M × 3 = 6 million"], ["Average", "6M ÷ 86,400 s: about 70/s"]],
-      changes: ["+ 2 million users, 3 a day each", "~ About 70 a second on average"],
+      changes: ["+ 2 million users, 3 a day each", "+ About 70 a second on average"],
       events: [
         { type: "state", node: "phone", label: "Phones", detail: "2 million users", opts: { many: true } },
         { type: "state", node: "product", detail: "6 million a day", with: true },
@@ -78,7 +78,7 @@ export const notificationScopeStage: StageScene = {
     {
       title: "First state: our service accepts the alert",
       short: "Accepted by us",
-      text: "Follow one payment alert. The Notification API accepts it: the first state, accepted by our service. Before any send, it checks the user’s consent and that push is allowed; that check is part of the send decision, not a cleanup step.",
+      text: "Follow one payment alert. The Notification API accepts it: the first state, accepted by our service. Before any send, our service checks the user’s consent and that push is allowed; that check is part of the send decision, not a cleanup step.",
       focus: ["product", "api"],
       metrics: { rate: "—", proven: "Accepted by us" },
       facts: [["State 1", "accepted by us"]],

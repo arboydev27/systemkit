@@ -104,9 +104,9 @@ export const notificationChannelsStage: StageScene = {
       short: "Fallback cost",
       text: "The Email provider is down, and 1 million promotional emails wait for the Email worker. Diverting them to the SMS gateway at an example $0.01 a message would cost $10,000 and could bypass SMS consent, so it isn’t automatic: fallback is a product decision.",
       focus: ["emailw", "emailp", "smsw", "smsp"],
-      facts: [["Diverted", "1 million emails"], ["At $0.01 each", "$10,000"]],
+      facts: [["If diverted", "1 million emails"], ["At $0.01 each", "$10,000"]],
       metrics: { sms: "$10,000" },
-      changes: ["~ Email provider down", "~ 1M promos wait, not diverted", "+ SMS gateway: $0.01 a message"],
+      changes: ["− Email provider down", "~ 1M promos wait, not diverted", "+ SMS gateway: $0.01 a message"],
       events: [
         // push and callbacks leave first; then SMS arrives and the Phone moves in to [1.7, −0.3], between the push and
         // SMS paths that both end at it in steps 6–7, and less than a tier down, so step 7 fits a 375×667 phone

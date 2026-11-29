@@ -39,7 +39,7 @@ export const notificationOperationsStage: StageScene = {
   steps: [
     {
       title: "Measure each stage by channel and priority",
-      short: "Metrics",
+      short: "Stage metrics",
       text: "Monitoring tracks every stage of the email path: queue age, worker failures, provider latency and errors, retries and bounces. Each metric is labelled by channel, provider and priority, and none carries personal content.",
       facts: [["Labels", "channel, provider, priority"], ["Never in metrics", "personal content"]],
       changes: ["+ Metrics at every stage", "~ Labelled by channel and priority"],
@@ -52,7 +52,7 @@ export const notificationOperationsStage: StageScene = {
     },
     {
       title: "The timeline records a queue and a timeout",
-      short: "Timeline",
+      short: "Timeline starts",
       text: "Each event for receipt n-7731 joins one timeline in Notification DB, keyed by its notification ID, so support can answer what happened. At 12:00:01 it is accepted and queued; at 12:00:03 attempt 1 to the Email provider times out.",
       focus: ["emailq", "emailw", "emailp", "store"],
       frame: ["emailq", "emailw", "emailp", "callbacks", "monitor", "store"],
@@ -73,7 +73,7 @@ export const notificationOperationsStage: StageScene = {
     },
     {
       title: "Delivered at 12:00:20: 19 s end to end",
-      short: "Delivered",
+      short: "Delivered, 19 s",
       text: "At 12:00:09 the Email provider accepts attempt 2, and at 12:00:20 its delivered callback reaches the Callback API. The receipt took 19 s end to end: from 12:00:01, when our service accepted it, to that callback.",
       focus: ["emailw", "emailp", "callbacks", "store"],
       frame: ["emailq", "emailw", "emailp", "callbacks", "monitor", "store"],
@@ -92,7 +92,7 @@ export const notificationOperationsStage: StageScene = {
     },
     {
       title: "An open is a product signal, not proof",
-      short: "Opens",
+      short: "Open signals",
       text: "The Email provider reports an open to the Callback API. Opens and clicks are incomplete: Apple Mail Privacy Protection, for instance, can load tracking images without anyone reading. Treat them as product signals, not delivery proof, and keep only the personal data you need.",
       focus: ["emailp", "callbacks"],
       frame: ["emailq", "emailw", "emailp", "callbacks", "monitor", "store"],
@@ -107,13 +107,13 @@ export const notificationOperationsStage: StageScene = {
     },
     {
       title: "Timelines cost 3 GB a day to keep",
-      short: "Storage",
+      short: "Storage cost",
       text: "Timelines cost storage. At an example 6 million notifications a day, 5 events each and 100 bytes per event, Notification DB grows by 3 GB a day, or 90 GB over 30 days, so choose a retention period deliberately.",
       focus: ["store"],
       frame: ["emailq", "emailw", "emailp", "callbacks", "monitor", "store"],
       facts: [["Per day", "6M × 5 × 100 B"], ["30 days", "90 GB"]],
       metrics: { storage: { n: 3, unit: " GB/day" } },
-      changes: ["+ 3 GB a day", "~ 90 GB over 30 days", "~ Retention set deliberately"],
+      changes: ["+ 3 GB a day", "~ 90 GB over 30 days", "~ Choose retention deliberately"],
       events: [
         { type: "state", nodes: ["callbacks", "emailq", "emailw", "emailp"], light: "idle" },
         { type: "state", node: "store", light: "on", readout: "30 days: 90 GB", with: true },
@@ -140,7 +140,7 @@ export const notificationOperationsStage: StageScene = {
     },
     {
       title: "Drill an outage and a duplicate callback",
-      short: "Drills",
+      short: "Two drills",
       text: "Drill both before they happen. Provider down: the Email provider fails, so the email backlog is held and kept while SMS and push continue, and its age is watched against the promise. Duplicate callback: a second delivered callback for n-7731 leaves the timeline unchanged.",
       facts: [["Provider down", "hold the backlog"], ["Duplicate", "timeline unchanged"]],
       changes: ["~ Each drill has a recovery path"],
@@ -165,7 +165,7 @@ export const notificationOperationsStage: StageScene = {
           },
           {
             label: "Duplicate callback",
-            metrics: { oldest: "normal" },
+            metrics: { oldest: "low" },
             events: [
               { type: "packet", path: ["emailp", "callbacks"], label: "delivered" },
               { type: "state", node: "callbacks", light: "work" },

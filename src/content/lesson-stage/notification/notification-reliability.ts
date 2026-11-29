@@ -30,7 +30,7 @@ export const notificationReliabilityStage: StageScene = {
   steps: [
     {
       title: "A crash after the send loses its result",
-      short: "Crash",
+      short: "Crash after send",
       text: "The SMS worker takes attempt k-881 from the SMS queue and sends it with key k-881. The SMS gateway accepts, but the worker crashes before storing that result: Notification DB still says sending, and the queue still holds the attempt.",
       focus: ["smsq", "smsw", "smsp", "store"],
       facts: [["Gateway", "accepted k-881"], ["Stored state", "k-881 sending"]],
@@ -53,11 +53,11 @@ export const notificationReliabilityStage: StageScene = {
     {
       title: "A repeat with the same key counts once",
       short: "Same key",
-      text: "Never deleted, k-881 returns from the SMS queue after its visibility timeout. The restarted SMS worker resends it with the same key, so the SMS gateway counts it once; then the worker stores the result. A gateway without idempotency keys can’t rule out a duplicate.",
+      text: "The SMS queue never deleted k-881, so it redelivers it after its visibility timeout. The restarted SMS worker resends it with the same key: the SMS gateway counts it once, and the worker stores the result. A gateway without idempotency keys can’t rule out a duplicate.",
       focus: ["smsq", "smsw", "smsp", "store"],
-      facts: [["Delivery", "at least once"], ["Same key", "counted once"]],
+      facts: [["Delivery", "at least once"], ["Same key", "counted once"], ["Per intent", "a unique constraint"]],
       metrics: { dups: 0 },
-      changes: ["~ SMS worker restarted", "+ k-881 delivered again", "~ Same key: counted once", "+ Result stored"],
+      changes: ["~ SMS worker restarted", "+ Queue redelivers k-881", "~ Same key: counted once", "+ Result stored"],
       events: [
         { type: "state", node: "smsw", light: "idle", tone: "", down: false },
         { type: "state", node: "smsp", light: "idle", with: true },
@@ -73,7 +73,7 @@ export const notificationReliabilityStage: StageScene = {
     },
     {
       title: "A timeout is retried after a growing wait",
-      short: "Backoff",
+      short: "Backoff wait",
       text: "The SMS gateway doesn’t answer k-882 in time, a failure that may be transient. The Backoff timer waits 1 s before retry 1, then 2, 4, 8 and 16 s: five retries span about 31 s. A circuit breaker pauses calls to an unhealthy gateway.",
       focus: ["smsw", "smsp", "backoff"],
       facts: [["Waits", "1, 2, 4, 8, 16 s"], ["Five retries", "about 31 s"]],
@@ -91,7 +91,7 @@ export const notificationReliabilityStage: StageScene = {
     },
     {
       title: "Jitter keeps 10,000 retries from colliding",
-      short: "Jitter",
+      short: "Add jitter",
       text: "Suppose 10,000 attempts wait in the Backoff timer. With equal waits they would all come back at once. Jitter, a small random change to each wait, spreads the retries out, so the SMS gateway sees a steady stream.",
       focus: ["backoff", "smsw", "smsp"],
       facts: [["Waiting", "10,000 attempts"], ["Jitter", "a random change per wait"]],
@@ -105,7 +105,7 @@ export const notificationReliabilityStage: StageScene = {
     },
     {
       title: "Permanent failures aren’t retried",
-      short: "Permanent",
+      short: "Permanent failure",
       text: "Attempt k-883 goes to a malformed address, and the SMS gateway rejects it. That failure is permanent, like an invalid token or denied consent, so the SMS worker records k-883 as failed in Notification DB and never retries it.",
       focus: ["smsw", "smsp", "store"],
       facts: [["Permanent", "bad address, token, consent"], ["Retries", "none"]],
@@ -125,7 +125,7 @@ export const notificationReliabilityStage: StageScene = {
     {
       title: "Out of retries, it moves to dead letters",
       short: "Dead letters",
-      text: "Retry 5 of k-882 times out too, after about 31 s of waits. The SMS worker stores k-882 as exhausted, one more write per attempt that a crash can’t erase, and moves it with its context to Dead letters for inspection and controlled replay.",
+      text: "Retry 5 of k-882 times out after about 31 s of waits. The SMS worker stores k-882 as exhausted, so a crash can’t erase it, and moves it with its context to Dead letters for inspection and controlled replay. Each stored transition costs one more write per attempt.",
       focus: ["smsw", "smsp", "store", "dlq"],
       facts: [["Retries", "5 of 5"], ["Waited", "about 31 s"]],
       metrics: { waited: { n: 31, unit: " s" }, dead: 1 },
@@ -141,7 +141,7 @@ export const notificationReliabilityStage: StageScene = {
     },
     {
       title: "Replay keeps the original identity",
-      short: "Replay",
+      short: "Replay identity",
       text: "Any timeout of k-882 may have followed acceptance. Original key: the replay reaches the SMS gateway as k-882 and counts once. New key: as k-990 it can send a second text. Don’t claim exactly-once; state the guarantee and the residual duplicate risk.",
       focus: ["dlq", "smsq", "smsw", "smsp"],
       changes: ["− k-882 leaves Dead letters", "~ Replayed: original or new key", "~ Duplicates: none or possible"],
