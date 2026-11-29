@@ -6,11 +6,11 @@ export const urlContractStage: StageScene = {
   intro: "Watch a link get stored before it is returned, then follow a retry whose first answer was lost.",
   metrics: [{ id: "posts", label: "POSTs" }, { id: "links", label: "Links stored" }],
   nodes: [
-    { id: "creator", role: "client", label: "Creator", detail: "submits a long URL", at: [0, -0.9] },
-    { id: "create", role: "web", label: "Create service", detail: "POST /links", at: [1, -0.9] },
-    { id: "db", role: "database", label: "Mapping database", detail: "unique index: key", at: [2, 0] },
-    { id: "visitor", role: "client", label: "Visitor", detail: "opens a short link", at: [0, 0.9], appear: 1 },
-    { id: "redirect", role: "web", label: "Redirect service", detail: "GET /{key}", at: [1, 0.9], appear: 1 },
+    { id: "creator", role: "client", label: "Creator", detail: "submits a long URL", at: [0, -1] },
+    { id: "create", role: "web", label: "Create service", detail: "POST /links", at: [1, -1] },
+    { id: "db", role: "database", label: "Mapping database", detail: "unique index: key", at: [2.6, -0.55] },
+    { id: "visitor", role: "client", label: "Visitor", detail: "opens a short link", at: [0, 1], appear: 1 },
+    { id: "redirect", role: "web", label: "Redirect service", detail: "GET /{key}", at: [1, 1], appear: 1 },
   ],
   links: [
     { from: "creator", to: "create" },
@@ -61,6 +61,7 @@ export const urlContractStage: StageScene = {
     {
       title: "Choose a duplicate policy on purpose",
       short: "Duplicates",
+      frame: ["creator", "create", "db"],
       text: "A second owner POSTs the same long URL. Reusing p4Nz8Lc would save little: at 120 bytes a URL, a million repeats cost about 120 MB. Owners often need their own expiry and analytics, so this policy stores a distinct record, q9Wd2Xe.",
       facts: [["Policy", "a record per owner"], ["Per URL", "120 bytes"]],
       metrics: { posts: 2, links: 2 },
@@ -82,7 +83,7 @@ export const urlContractStage: StageScene = {
     {
       title: "A token marks one logical request",
       short: "Token",
-      text: "The Creator generates token a81f once for this logical request and sends it with the POST. The Create service commits key x7Kp2Qa and the token in one transaction, and a unique index now covers the token too.",
+      text: "The Creator generates an idempotency key, token a81f, once for this logical request and sends it with the POST. The Create service commits key x7Kp2Qa and the token in one transaction, and a unique index now covers the token too.",
       facts: [["Token", "a81f"], ["Stripe’s header", "Idempotency-Key"]],
       metrics: { posts: 3, links: 3 },
       changes: ["+ Token a81f", "+ Record x7Kp2Qa with a81f", "+ Unique index on the token"],
@@ -133,7 +134,7 @@ export const urlContractStage: StageScene = {
       title: "A token costs an index and cleanup",
       short: "Cost",
       text: "Kept shows what tokens cost: one more indexed column and a retention rule for old tokens, worth it for an API that bills per link. None shows a free anonymous form, where the retry stores duplicate Lc7Ny3p, wasting a few hundred bytes.",
-      facts: [["Token costs", "an indexed column"], ["Duplicate costs", "a few hundred bytes"]],
+      facts: [["Token costs", "an index + cleanup"], ["Duplicate costs", "a few hundred bytes"]],
       events: [],
       control: {
         label: "Retry token",
