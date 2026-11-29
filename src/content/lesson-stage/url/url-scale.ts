@@ -1,7 +1,6 @@
 import type { StageScene } from "../../../lib/lesson-stage/types";
 
-// Lesson "Make the read path cheap": a cache hit, a miss that fills, a “not found” kept for seconds; at 8,700 redirects/s a
-// 90% hit rate leaves 870 DB reads/s (87 at 99%; 5M keys ≈ 1 GB); a lagging replica hides new link Hn5Vq2c; at an example 200/s, no cache.
+// Lesson "Make the read path cheap": hit, miss, negative entry; 8,700/s at 90% hits leaves 870 DB reads/s; replica lag hides Hn5Vq2c; 200/s needs no cache.
 export const urlScaleStage: StageScene = {
   id: "url-scale",
   intro: "Watch redirects come from memory, fall back to the database, and stay right for brand-new links.",
@@ -12,7 +11,7 @@ export const urlScaleStage: StageScene = {
     { id: "redirect", role: "web", label: "Redirect service", detail: "stateless servers", at: [2, 0], opts: { many: true } },
     { id: "cache", role: "cache", label: "Mapping cache", detail: "hot keys", at: [3.2, -1] },
     { id: "db", role: "database", label: "Mapping database", detail: "durable authority", at: [3.2, 1] },
-    { id: "replica", role: "database", label: "Read replica", detail: "may lag new writes", at: [2.35, 1.7], appear: 5, opts: { replica: true } },
+    { id: "replica", role: "database", label: "Read replica", detail: "may lag new writes", at: [4.45, -0.2], appear: 5, opts: { replica: true } },
   ],
   links: [
     { from: "visitor", to: "lb" },
@@ -50,7 +49,7 @@ export const urlScaleStage: StageScene = {
         { type: "state", node: "cache", light: "idle" },
         { type: "packet", path: ["visitor", "lb", "redirect"], label: "GET /p4Nz8Lc", with: true },
         { type: "packet", path: ["redirect", "cache"], label: "GET p4Nz8Lc", gap: 0 },
-        { type: "note", node: "cache", text: "miss" },
+        { type: "state", node: "cache", readout: "miss" },
         { type: "packet", path: ["redirect", "db"], label: "SELECT p4Nz8Lc", gap: 0 },
         { type: "state", node: "db", light: "on" },
         { type: "packet", path: ["db", "redirect"], label: "long URL", kind: "response", with: true },
@@ -83,7 +82,7 @@ export const urlScaleStage: StageScene = {
     {
       title: "Skew makes a high hit rate cheap",
       short: "Hot keys",
-      text: "Popular links create skew: a few keys get most reads. At an example 8,700 redirects a second, a 90% hit rate leaves the mapping database about 870 reads a second. The 5 million hottest mappings, at 200 bytes each, take about 1 GB.",
+      text: "Popular links create skew: a small set of keys may get most reads. At an example 8,700 redirects a second, a 90% hit rate leaves the mapping database about 870 reads a second. The 5 million hottest mappings, 200 bytes each, take about 1 GB plus overhead.",
       facts: [["At 99% hits", "≈ 87 reads/s"], ["Fits in", "one Redis or Memcached node"]],
       metrics: { redirects: { n: 8700, unit: "/s" }, hits: { n: 90, unit: "%" }, reads: { n: 870, unit: "/s" } },
       changes: ["~ 8,700 redirects/s", "~ 9 in 10 from memory", "~ 870 database reads/s"],
@@ -102,7 +101,7 @@ export const urlScaleStage: StageScene = {
     },
     {
       title: "Measure before adding replicas or shards",
-      short: "Measure",
+      short: "Measure first",
       text: "Before adding read replicas or sharding, which splits data across databases by key, measure redirect traffic, the cache hit rate and database lookup latency. Sharding pays when storage or write demand outgrows one database tier, not because traffic sounds large.",
       facts: [["Measure", "traffic · hit rate · latency"], ["Shard when", "storage or writes outgrow"]],
       changes: ["+ Traffic: 8,700/s", "+ Hit rate: 90%", "+ Lookup latency"],
@@ -121,44 +120,44 @@ export const urlScaleStage: StageScene = {
     {
       title: "A lagging replica hides a new link",
       short: "Replica lag",
-      text: "A read replica, a read-only copy of the mapping database, now answers cache misses. Hn5Vq2c was just created on the primary, the mapping database, but the replica hasn’t applied it yet, so its first visitor gets 404 for a link that exists.",
-      focus: ["visitor", "lb", "redirect", "db", "replica"],
-      frame: ["visitor", "lb", "redirect", "cache", "db", "replica"],
+      text: "A read replica, a read-only copy of the mapping database, now answers cache misses. Hn5Vq2c was just written to the primary, but the replica applies it a moment too late, so its first visitor gets 404 for a link that exists.",
+      focus: ["lb", "redirect", "cache", "db", "replica"],
       changes: ["+ Read replica", "+ Hn5Vq2c on the primary", "+ 404 for a live link"],
       events: [
         { type: "show", nodes: ["replica"] },
-        { type: "state", nodes: ["lb", "cache"], readout: "", with: true },
-        { type: "state", nodes: ["redirect", "cache"], light: "idle", with: true },
-        { type: "state", node: "db", light: "work", readout: "has Hn5Vq2c", with: true },
-        { type: "packet", path: ["visitor", "lb", "redirect"], label: "GET /Hn5Vq2c" },
-        { type: "packet", path: ["redirect", "replica"], label: "SELECT Hn5Vq2c", gap: 0 },
+        { type: "state", nodes: ["lb", "cache", "db"], readout: "", with: true },
+        { type: "state", nodes: ["redirect", "cache", "db"], light: "idle", with: true },
+        { type: "packet", path: ["visitor", "lb", "redirect"], label: "GET /Hn5Vq2c", with: true },
+        { type: "packet", path: ["redirect", "cache"], label: "GET Hn5Vq2c", gap: 0 },
+        { type: "note", node: "cache", text: "miss", gap: 0 },
+        { type: "packet", path: ["redirect", "replica"], label: "SELECT Hn5Vq2c", with: true },
         { type: "state", node: "replica", light: "hot", tone: "hot" },
         { type: "note", node: "replica", text: "lagging", tone: "hot", with: true },
         { type: "packet", path: ["replica", "redirect"], label: "not found", kind: "hot", with: true },
-        { type: "packet", path: ["redirect", "lb", "visitor"], label: "404 Not Found", kind: "hot", gap: 0 },
-        { type: "note", node: "visitor", text: "404 for a live link", tone: "hot" },
+        { type: "note", node: "redirect", text: "404 for a live link", tone: "hot", gap: 0 },
+        { type: "state", node: "db", light: "work", with: true },
+        { type: "note", node: "db", text: "has Hn5Vq2c", tone: "work", with: true },
+        { type: "packet", path: ["db", "replica"], label: "Hn5Vq2c", kind: "work", with: true },
       ],
     },
     {
       title: "Resolve new links on a consistent path",
       short: "First redirect",
-      text: "Lookups for recently created keys now read the primary mapping database, so Hn5Vq2c resolves on its first redirect and fills the cache. Filling the cache right after the durable write works too. Either way, a “not found” cached during the lag must expire in seconds.",
+      text: "When recent-key lookups read the primary mapping database instead, Hn5Vq2c resolves on its first redirect and fills the cache. Filling the cache after the durable write also works. Either way, negative entries should expire in seconds, so a “not found” from the lag can’t linger.",
       focus: ["visitor", "lb", "redirect", "cache", "db"],
-      frame: ["visitor", "lb", "redirect", "cache", "db", "replica"],
       changes: ["~ Recent keys read the primary", "+ Hn5Vq2c cached", "+ 302 · Location"],
       events: [
         { type: "state", node: "replica", light: "idle", tone: "" },
-        { type: "state", node: "db", light: "idle", readout: "", with: true },
+        { type: "state", node: "db", light: "idle", with: true },
         { type: "note", node: "redirect", text: "recent keys → primary", tone: "work", with: true },
         { type: "packet", path: ["visitor", "lb", "redirect"], label: "GET /Hn5Vq2c", with: true },
         { type: "packet", path: ["redirect", "db"], label: "SELECT Hn5Vq2c", gap: 0 },
         { type: "state", node: "db", light: "on" },
         { type: "packet", path: ["db", "redirect"], label: "long URL", kind: "response", with: true },
-        { type: "packet", path: ["redirect", "cache"], label: "SET Hn5Vq2c", kind: "work", gap: 0 },
-        { type: "packet", path: ["redirect", "lb", "visitor"], label: "302 · Location", kind: "response", with: true },
-        { type: "state", node: "cache", light: "work", readout: "Hn5Vq2c cached" },
+        { type: "packet", path: ["redirect", "lb", "visitor"], label: "302 · Location", kind: "response", gap: 0 },
+        { type: "state", node: "cache", light: "work", with: true },
+        { type: "note", node: "cache", text: "Hn5Vq2c cached", tone: "work", with: true },
         { type: "state", node: "db", light: "idle", with: true },
-        { type: "note", node: "visitor", text: "first redirect works", tone: "work", with: true },
       ],
     },
     {
@@ -167,7 +166,6 @@ export const urlScaleStage: StageScene = {
       text: "A cache adds a part to run, a staleness window after edits and a new failure mode. At 8,700/s it keeps database reads near 870. Try 200/s, an example below a few hundred reads a second: an indexed Postgres lookup is often fast enough alone.",
       events: [
         { type: "hide", nodes: ["replica"] },
-        { type: "state", node: "cache", readout: "", with: true },
       ],
       control: {
         label: "Traffic",
@@ -176,7 +174,7 @@ export const urlScaleStage: StageScene = {
             label: "8,700/s",
             metrics: { redirects: { n: 8700, unit: "/s" }, hits: { n: 90, unit: "%" }, reads: { n: 870, unit: "/s" } },
             events: [
-              { type: "state", node: "cache", light: "work", readout: "90% hit rate" },
+              { type: "state", node: "cache", light: "work", readout: "90% hit rate", detail: "one more part to run" },
               { type: "state", node: "db", light: "on", readout: "870 reads/s", with: true },
               {
                 type: "stream", every: 200, routes: [
@@ -191,7 +189,7 @@ export const urlScaleStage: StageScene = {
             metrics: { redirects: { n: 200, unit: "/s" }, hits: "no cache", reads: { n: 200, unit: "/s" } },
             events: [
               { type: "hide", nodes: ["cache"] },
-              { type: "state", node: "db", light: "on", readout: "200 reads/s", detail: "indexed lookup", with: true },
+              { type: "state", node: "db", light: "on", detail: "indexed lookup", with: true },
               { type: "note", node: "db", text: "often fast enough", with: true },
               { type: "stream", every: 420, routes: [{ path: ["visitor", "lb", "redirect", "db"] }] },
             ],
