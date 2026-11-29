@@ -38,7 +38,7 @@ export const urlOperationsStage: StageScene = {
       title: "Losing a cache node floods the database",
       short: "Node lost",
       text: "At 8,700 redirects a second and 90% cache hits, the Mapping database serves about 870 reads a second. One of the Mapping cache’s two nodes fails. Its keys miss, the Redirect service falls back to the database, and reads jump to about 4,800 a second.",
-      facts: [["Before", "≈ 870 reads/s"]],
+      facts: [["Before", "about 870 reads/s"]],
       metrics: { reads: { n: 4800, unit: "/s", tone: "hot" }, redirects: { n: 8700, unit: "/s" } },
       changes: ["− 1 of 2 cache nodes", "~ DB reads 870 → 4,800/s"],
       events: [
@@ -65,7 +65,7 @@ export const urlOperationsStage: StageScene = {
     },
     {
       title: "Share one read per key, and cap queries",
-      short: "Coalesce",
+      short: "Coalesce misses",
       text: "Request coalescing lets concurrent misses for one key share a single database read: three visitors miss x7Kp2Qa together, and one SELECT answers all three. A cap on concurrent queries bounds what reaches the database, so the surge doesn’t become an outage.",
       focus: ["visitor", "redirect", "db"],
       frame: ["visitor", "redirect", "cache", "db"],
@@ -102,7 +102,7 @@ export const urlOperationsStage: StageScene = {
     },
     {
       title: "Monitoring watches five signals",
-      short: "Monitor",
+      short: "Five signals",
       text: "Monitoring tracks five signals: error rate, redirect latency, cache hit rate, database pressure and key-generation conflicts. The lost cache node showed as a falling hit rate and rising pressure; this outage shows as rising errors. Monitoring is part of the service, not optional polish.",
       facts: [["Both paths", "error rate · DB pressure"], ["Read path", "latency · hit rate"], ["Creation", "key conflicts"]],
       frame: ["create", "db", "redirect", "cache", "monitor"],
@@ -153,7 +153,7 @@ export const urlOperationsStage: StageScene = {
     },
     {
       title: "Don’t fetch submitted URLs unguarded",
-      short: "SSRF",
+      short: "SSRF risk",
       text: "A crafted URL is plain http, so it passes the policy and reaches the Create service. Fetching it there would call an internal address such as Cloud metadata: server-side request forgery, or SSRF. Privileged servers must not fetch submitted URLs without SSRF defenses.",
       changes: ["+ Crafted URL passes", "+ A fetch would reach metadata"],
       events: [
@@ -171,7 +171,7 @@ export const urlOperationsStage: StageScene = {
     },
     {
       title: "Analytics shouldn’t hold up a redirect",
-      short: "Analytics",
+      short: "Async analytics",
       text: "Each redirect publishes a click event to the Analytics queue without waiting for it. With the queue down, Best effort keeps redirects flowing but loses or delays some events. Billing needs a durable local buffer, which keeps them and adds latency.",
       changes: ["+ Analytics queue", "~ Clicks published async", "− Queue down"],
       events: [

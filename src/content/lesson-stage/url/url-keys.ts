@@ -24,7 +24,7 @@ export const urlKeysStage: StageScene = {
       title: "Six characters would nearly fill up",
       short: "Six characters",
       text: "A creator posts a long URL, and the Key generator issues x7Kp2Q: six base62 characters, about 56.8 billion keys. By year five, 55 billion mappings fill 96% of them; at 30 million links a day, six characters run out in about 5.2 years.",
-      facts: [["Base62", "0–9, a–z, A–Z"], ["Runs out in", "≈ 5.2 years"]],
+      facts: [["Base62", "0–9, a–z, A–Z"], ["Runs out in", "about 5.2 years"]],
       metrics: { length: { n: 6, unit: " chars" }, space: { n: 96, unit: "%", tone: "hot" } },
       changes: ["+ Key x7Kp2Q, 6 characters", "~ 96% of keys taken by year 5"],
       events: [
@@ -61,10 +61,10 @@ export const urlKeysStage: StageScene = {
       metrics: { inserts: 1 },
       changes: ["~ Keys from a counter, 1 insert each", "+ x7Kp2Qa, then x7Kp2Qb", "+ The next key is guessable"],
       events: [
-        { type: "state", node: "idgen", detail: "counter → base62", readout: "next key x7Kp2Qa" },
+        { type: "state", node: "idgen", detail: "counter → base62", readout: "issued x7Kp2Qa" },
         { type: "packet", path: ["idgen", "create", "creator"], label: "x7Kp2Qa", kind: "response" },
         { type: "state", node: "creator", detail: "holds x7Kp2Qa" },
-        { type: "state", node: "idgen", readout: "next key x7Kp2Qb", with: true },
+        { type: "state", node: "idgen", readout: "issued x7Kp2Qb", with: true },
         { type: "note", node: "creator", text: "tries x7Kp2Qb", tone: "hot", with: true },
         { type: "note", node: "db", text: "someone else’s link", tone: "hot", with: true },
       ],
@@ -109,8 +109,8 @@ export const urlKeysStage: StageScene = {
       text: "The next candidate, x7Kp2Qa, is taken, so the unique constraint rejects the insert and the Create service retries with Tq5Mx2e. With 1 key in 64 taken by year five, a creation averages about 1.02 inserts; with six characters, about 28. Truncated URL hashes collide too.",
       focus: ["create", "idgen", "db"],
       frame: ["creator", "create", "idgen", "db"],
-      facts: [["7 characters", "≈ 1.02 inserts"], ["6 characters", "≈ 28 inserts"]],
-      metrics: { inserts: "≈ 1.02" },
+      facts: [["7 characters", "about 1.02 inserts"], ["6 characters", "about 28 inserts"]],
+      metrics: { inserts: "1.02" },
       changes: ["~ Insert of x7Kp2Qa rejected", "+ Tq5Mx2e stored", "~ About 1.02 inserts per link"],
       events: [
         { type: "state", node: "idgen", readout: "draws x7Kp2Qa" },

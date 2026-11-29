@@ -25,7 +25,7 @@ export const urlScaleStage: StageScene = {
     {
       title: "Any stateless server answers from cache",
       short: "Cache hit",
-      text: "A visitor opens x7Kp2Qa. The load balancer may pick any redirect server, since none keeps data another lacks. That server finds the mapping in the mapping cache and answers 302 with a Location header.",
+      text: "A visitor opens x7Kp2Qa. The Load balancer may pick any redirect server, since none keeps data another lacks. That server finds the mapping in the Mapping cache and answers 302 with a Location header.",
       metrics: { redirects: 1, hits: 1, reads: 0 },
       changes: ["+ GET /x7Kp2Qa", "+ Cache hit", "+ 302 · Location"],
       events: [
@@ -42,7 +42,7 @@ export const urlScaleStage: StageScene = {
     {
       title: "A miss reads the database, then fills",
       short: "Cache miss",
-      text: "A visitor opens p4Nz8Lc, which the mapping cache doesn’t hold. The server reads it from the mapping database, the durable authority, stores it in the cache and answers 302. The next request for p4Nz8Lc hits.",
+      text: "A visitor opens p4Nz8Lc, which the Mapping cache doesn’t hold. The server reads it from the Mapping database, the durable authority, stores it in the cache and answers 302. The next request for p4Nz8Lc hits.",
       metrics: { redirects: 2, reads: 1 },
       changes: ["+ Cache miss", "+ 1 database read", "+ p4Nz8Lc cached"],
       events: [
@@ -62,7 +62,7 @@ export const urlScaleStage: StageScene = {
     {
       title: "Remember “not found” for seconds",
       short: "Negative entry",
-      text: "Bv3Yd7n doesn’t exist: the cache misses, the mapping database finds nothing and the visitor gets 404. The server caches that “not found” as a negative entry, so repeats skip the database. It lasts seconds, since a later creation or recovery may change the answer.",
+      text: "Bv3Yd7n doesn’t exist: the cache misses, the Mapping database finds nothing and the visitor gets 404. The server caches that “not found” as a negative entry, so repeats skip the database. It lasts seconds, since a later creation or recovery may change the answer.",
       metrics: { redirects: 3, reads: 2 },
       changes: ["+ 404 Not Found", "+ Negative entry for Bv3Yd7n", "~ Kept for seconds"],
       events: [
@@ -82,14 +82,14 @@ export const urlScaleStage: StageScene = {
     {
       title: "Skew makes a high hit rate cheap",
       short: "Hot keys",
-      text: "Popular links create skew: a small set of keys may get most reads. At an example 8,700 redirects a second, a 90% hit rate leaves the mapping database about 870 reads a second. The 5 million hottest mappings, 200 bytes each, take about 1 GB plus overhead.",
-      facts: [["At 99% hits", "≈ 87 reads/s"], ["Fits in", "one Redis or Memcached node"]],
+      text: "Popular links create skew: a small set of keys may get most reads. At an example 8,700 redirects a second, a 90% hit rate leaves the Mapping database about 870 reads a second. The 5 million hottest mappings, 200 bytes each, take about 1 GB plus overhead.",
+      facts: [["At 99% hits", "about 87 reads/s"], ["Fits in", "one Redis or Memcached node"]],
       metrics: { redirects: { n: 8700, unit: "/s" }, hits: { n: 90, unit: "%" }, reads: { n: 870, unit: "/s" } },
       changes: ["~ 8,700 redirects/s", "~ 9 in 10 from memory", "~ 870 database reads/s"],
       events: [
         { type: "state", node: "visitor", label: "Visitors", detail: "open short links", opts: { many: true } },
         { type: "state", node: "redirect", light: "on", with: true },
-        { type: "state", node: "cache", light: "work", readout: "5M keys ≈ 1 GB", with: true },
+        { type: "state", node: "cache", light: "work", readout: "5M keys, 1 GB", with: true },
         { type: "state", node: "db", light: "on", readout: "870 reads/s", with: true },
         {
           type: "stream", every: 200, routes: [
@@ -120,7 +120,7 @@ export const urlScaleStage: StageScene = {
     {
       title: "A lagging replica hides a new link",
       short: "Replica lag",
-      text: "A read replica, a read-only copy of the mapping database, now answers cache misses. Hn5Vq2c was just written to the primary, but the replica applies it a moment too late, so its first visitor gets 404 for a link that exists.",
+      text: "The Read replica, a read-only copy of the Mapping database, now answers cache misses. Hn5Vq2c was just written to the primary, but the replica applies it a moment too late, so its first visitor gets 404 for a link that exists.",
       focus: ["lb", "redirect", "cache", "db", "replica"],
       changes: ["+ Read replica", "+ Hn5Vq2c on the primary", "+ 404 for a live link"],
       events: [
@@ -143,7 +143,7 @@ export const urlScaleStage: StageScene = {
     {
       title: "Resolve new links on a consistent path",
       short: "First redirect",
-      text: "When recent-key lookups read the primary mapping database instead, Hn5Vq2c resolves on its first redirect and fills the cache. Filling the cache after the durable write also works. Either way, negative entries should expire in seconds, so a “not found” from the lag can’t linger.",
+      text: "When recent-key lookups read the primary Mapping database instead, Hn5Vq2c resolves on its first redirect and fills the cache. Filling the cache after the durable write also works. Either way, negative entries should expire in seconds, so a “not found” from the lag can’t linger.",
       focus: ["visitor", "lb", "redirect", "cache", "db"],
       changes: ["~ Recent keys read the primary", "+ Hn5Vq2c cached", "+ 302 · Location"],
       events: [

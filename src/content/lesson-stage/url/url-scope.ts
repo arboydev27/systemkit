@@ -58,8 +58,8 @@ export const urlScopeStage: StageScene = {
       ],
     },
     {
-      title: "Agree the link contract first",
-      short: "Contract",
+      title: "Agree the link contract before sizing it",
+      short: "Link contract",
       text: "The link contract shapes storage, redirects and abuse controls. Each open question sits on its part: allowed schemes such as https and custom aliases on the Create service, lifetime and edits on the Mapping database, click counting on the Redirect service.",
       facts: [["X’s t.co", "screens, counts clicks"], ["Bookmark tool", "needs neither"]],
       changes: ["+ Link contract questions", "~ Shapes storage and redirects"],
@@ -77,22 +77,22 @@ export const urlScopeStage: StageScene = {
       focus: ["creator", "create", "db"],
       frame: ["creator", "create", "db", "visitor", "redirect"],
       metrics: { writes: { n: 350, unit: "/s" }, mappings: "+30M a day" },
-      changes: ["~ 30 million links a day", "+ ≈ 350 writes/s"],
+      changes: ["~ 30 million links a day", "+ About 350 writes/s"],
       events: [
         { type: "state", node: "creator", label: "Creators", detail: "30M links a day", opts: { many: true } },
-        { type: "state", node: "create", light: "on", readout: "≈ 350 writes/s", with: true },
+        { type: "state", node: "create", light: "on", readout: "350 writes/s", with: true },
         { type: "stream", every: 520, routes: [{ path: ["creator", "create", "db"] }] },
       ],
     },
     {
       title: "Redirects run about 8,700 a second",
       short: "Read rate",
-      text: "Each link is opened 25 times, so redirects run at 25 times the writes: about 8,700 a second. In the traffic shown, one creation passes for every 25 redirects. The system is read-heavy.",
+      text: "Each link is opened 25 times, so 750 million opens a day make about 8,700 redirects a second. In the traffic shown, one creation passes for every 25 redirects. The system is read-heavy.",
       metrics: { redirects: { n: 8700, unit: "/s" } },
-      changes: ["~ 25 opens per link", "+ ≈ 8,700 redirects/s"],
+      changes: ["~ 25 opens per link", "+ About 8,700 redirects/s"],
       events: [
         { type: "state", node: "visitor", label: "Visitors", detail: "25 opens per link", opts: { many: true } },
-        { type: "state", node: "redirect", light: "on", readout: "≈ 8,700 reads/s", with: true },
+        { type: "state", node: "redirect", light: "on", readout: "8,700 reads/s", with: true },
         {
           type: "stream", every: 200, routes: [
             { path: ["visitor", "redirect", "db"], w: 25 },
@@ -109,10 +109,10 @@ export const urlScopeStage: StageScene = {
       frame: ["creator", "create", "db", "visitor", "redirect"],
       facts: [["Average", "8,700/s"], ["Busiest hour, 3×", "26,000/s"]],
       metrics: { redirects: { n: 26000, unit: "/s" } },
-      changes: ["~ Busiest hour: 3× average", "+ ≈ 26,000 redirects/s"],
+      changes: ["~ Busiest hour: 3× average", "+ About 26,000 redirects/s"],
       events: [
         { type: "state", node: "visitor", detail: "busiest hour" },
-        { type: "state", node: "redirect", readout: "≈ 26,000/s at peak", with: true },
+        { type: "state", node: "redirect", readout: "26,000/s at peak", with: true },
         {
           type: "stream", every: 80, routes: [
             { path: ["visitor", "redirect", "db"], w: 25 },
@@ -123,44 +123,28 @@ export const urlScopeStage: StageScene = {
     },
     {
       title: "Five years leaves 55 billion mappings",
-      short: "Storage",
+      short: "Storage size",
       text: "Thirty million links a day for five years makes about 55 billion mappings. At 120 bytes of destination text each, that is about 6.6 TB of raw text, before keys, indexes, metadata, replicas and overhead. These figures are an example, not a measurement.",
       focus: ["db"],
       frame: ["creator", "create", "db", "visitor", "redirect"],
       facts: [["Per URL", "120 bytes"], ["Kept", "5 years"]],
       metrics: { mappings: "55 billion" },
-      changes: ["+ ≈ 55 billion mappings", "+ ≈ 6.6 TB of raw text", "~ Overhead comes on top"],
+      changes: ["+ About 55 billion mappings", "+ About 6.6 TB of raw text", "~ Overhead comes on top"],
       events: [
         { type: "state", node: "db", light: "on", detail: "55 billion mappings", opts: { level: 0.85 } },
-        { type: "note", node: "db", text: "≈ 6.6 TB before overhead" },
+        { type: "note", node: "db", text: "6.6 TB before overhead" },
       ],
     },
     {
       title: "Small demand fits one database",
-      short: "Right-size",
-      text: "The same sums can rule complexity out. Switch to 500 links a day, an internal tool’s load: it stays under 2 million mappings in ten years, which fits one Postgres instance. Sharding and a dedicated key service would only add cost there.",
-      facts: [["30M a day", "≈ 55 billion, 5 years"], ["500 a day", "< 2 million, 10 years"]],
+      short: "Small demand",
+      text: "The same sums can rule complexity out. At 500 links a day, an internal tool’s load, mappings stay under 2 million in ten years and fit one Postgres instance. Sharding and a dedicated key service would only add cost. Switch to 30 million to compare.",
+      facts: [["500 a day", "< 2 million, 10 years"], ["30M a day", "about 55 billion, 5 years"]],
       events: [],
       control: {
         label: "Links a day",
+        // The small case plays first, so the step opens on its point: the tank drains from step 7's 55 billion.
         options: [
-          {
-            label: "30 million",
-            metrics: { writes: { n: 350, unit: "/s" }, redirects: { n: 26000, unit: "/s" }, mappings: "55 billion" },
-            events: [
-              { type: "state", node: "creator", detail: "30M links a day" },
-              { type: "state", node: "visitor", detail: "busiest hour", with: true },
-              { type: "state", node: "create", light: "on", readout: "≈ 350 writes/s", with: true },
-              { type: "state", node: "redirect", light: "on", readout: "≈ 26,000/s at peak", with: true },
-              { type: "state", node: "db", light: "on", detail: "55 billion mappings", opts: { level: 0.85 }, with: true },
-              {
-                type: "stream", every: 160, routes: [
-                  { path: ["visitor", "redirect", "db"], w: 25 },
-                  { path: ["creator", "create", "db"], w: 1 },
-                ],
-              },
-            ],
-          },
           {
             label: "500",
             metrics: { writes: "500 a day", redirects: "low", mappings: "< 2 million" },
@@ -171,6 +155,24 @@ export const urlScopeStage: StageScene = {
               { type: "state", node: "redirect", light: "idle", readout: "", with: true },
               { type: "state", node: "db", light: "on", detail: "one Postgres", opts: { level: 0.05 }, with: true },
               { type: "note", node: "db", text: "sharding only adds cost" },
+            ],
+          },
+          {
+            label: "30 million",
+            metrics: { writes: { n: 350, unit: "/s" }, redirects: { n: 26000, unit: "/s" }, mappings: "55 billion" },
+            events: [
+              { type: "state", node: "creator", detail: "30M links a day" },
+              { type: "state", node: "visitor", detail: "busiest hour", with: true },
+              { type: "state", node: "create", light: "on", readout: "350 writes/s", with: true },
+              { type: "state", node: "redirect", light: "on", readout: "26,000/s at peak", with: true },
+              { type: "state", node: "db", light: "on", detail: "55 billion mappings", opts: { level: 0.85 }, with: true },
+              // The peak rate of step 6, under the same readout.
+              {
+                type: "stream", every: 80, routes: [
+                  { path: ["visitor", "redirect", "db"], w: 25 },
+                  { path: ["creator", "create", "db"], w: 1 },
+                ],
+              },
             ],
           },
         ],

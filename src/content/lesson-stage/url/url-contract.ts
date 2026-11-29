@@ -1,6 +1,6 @@
 import type { StageScene } from "../../../lib/lesson-stage/types";
 
-// Lesson "Design creation and lookup together": p4Nz8Lc is committed before its 201 and read back for a 302, a second owner gets record q9Wd2Xe (a million repeats ≈ 120 MB), token a81f returns x7Kp2Qa to a retry whose first answer was lost (4 POSTs, 3 links), and without a token the retry stores duplicate Lc7Ny3p.
+// Lesson "Design creation and lookup together": p4Nz8Lc is committed before its 201 and read back for a 302, a second owner gets record q9Wd2Xe (a million repeats, about 120 MB), token a81f returns x7Kp2Qa to a retry whose first answer was lost (4 POSTs, 3 links), and without a token the retry stores duplicate Lc7Ny3p.
 export const urlContractStage: StageScene = {
   id: "url-contract",
   intro: "Watch a link get stored before it is returned, then follow a retry whose first answer was lost.",
@@ -21,7 +21,7 @@ export const urlContractStage: StageScene = {
   steps: [
     {
       title: "Persist the record, then return the link",
-      short: "Create",
+      short: "Persist first",
       text: "The Creator POSTs a long URL. The Create service validates it, assigns key p4Nz8Lc and commits the record to the Mapping database, where a unique index allows one row per key. Only then does it answer 201, so a returned link resolves.",
       facts: [["Order", "commit, then 201"], ["Unique index", "the short key"]],
       metrics: { posts: 1, links: 1 },
@@ -60,7 +60,7 @@ export const urlContractStage: StageScene = {
     },
     {
       title: "Choose a duplicate policy on purpose",
-      short: "Duplicates",
+      short: "Duplicate policy",
       frame: ["creator", "create", "db"],
       text: "A second owner POSTs the same long URL. Reusing p4Nz8Lc would save little: at 120 bytes a URL, a million repeats cost about 120 MB. Owners often need their own expiry and analytics, so this policy stores a distinct record, q9Wd2Xe.",
       facts: [["Policy", "a record per owner"], ["Per URL", "120 bytes"]],
@@ -74,7 +74,7 @@ export const urlContractStage: StageScene = {
         { type: "state", node: "create", light: "on", detail: "record per owner" },
         { type: "packet", path: ["create", "db"], label: "INSERT q9Wd2Xe" },
         { type: "state", node: "db", light: "work" },
-        { type: "note", node: "db", text: "1M repeats ≈ 120 MB", with: true },
+        { type: "note", node: "db", text: "1M repeats: about 120 MB", with: true },
         { type: "packet", path: ["create", "creator"], label: "201 · …/q9Wd2Xe", kind: "response" },
         { type: "state", node: "create", light: "work", with: true },
         { type: "note", node: "creator", text: "201 · …/q9Wd2Xe", tone: "work" },
@@ -82,7 +82,7 @@ export const urlContractStage: StageScene = {
     },
     {
       title: "A token marks one logical request",
-      short: "Token",
+      short: "Idempotency key",
       text: "The Creator generates an idempotency key, token a81f, once for this logical request and sends it with the POST. The Create service commits key x7Kp2Qa and the token in one transaction, and a unique index now covers the token too.",
       facts: [["Token", "a81f"], ["Stripe’s header", "Idempotency-Key"]],
       metrics: { posts: 3, links: 3 },
@@ -113,7 +113,7 @@ export const urlContractStage: StageScene = {
     },
     {
       title: "The retry gets the first key back",
-      short: "Retry",
+      short: "Retry with token",
       text: "The Creator retries with the same token, a81f. The unique index on the token finds the committed row, so the Create service returns x7Kp2Qa again instead of inserting. Four POSTs leave three links stored.",
       metrics: { posts: 4 },
       changes: ["+ Retry with a81f", "~ Same key, x7Kp2Qa", "~ No new record"],
@@ -132,7 +132,7 @@ export const urlContractStage: StageScene = {
     },
     {
       title: "A token costs an index and cleanup",
-      short: "Cost",
+      short: "Token cost",
       text: "Kept shows what tokens cost: one more indexed column and a retention rule for old tokens, worth it for an API that bills per link. None shows a free anonymous form, where the retry stores duplicate Lc7Ny3p, wasting a few hundred bytes.",
       facts: [["Token costs", "an index + cleanup"], ["Duplicate costs", "a few hundred bytes"]],
       events: [],

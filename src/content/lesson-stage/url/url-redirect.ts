@@ -117,7 +117,7 @@ export const urlRedirectStage: StageScene = {
       text: "Without the CDN edge, the visitor opens Bv3Yd7n, a key that was never issued. The Mapping database has no row for it, so the Redirect service has nowhere to send the browser and answers 404 Not Found.",
       focus: ["visitor", "redirect", "db"],
       frame: ["visitor", "dest", "redirect", "db"],
-      metrics: { status: "404", clicks: "—" },
+      metrics: { status: "404 Not Found", clicks: "—" },
       changes: ["− CDN edge", "+ GET /Bv3Yd7n", "~ 404 Not Found"],
       events: [
         { type: "hide", nodes: ["cdn"] },
