@@ -142,7 +142,7 @@ export const chatScopeStage: StageScene = {
         options: [
           {
             label: "500-person team",
-            metrics: { sockets: "few", peak: "small" },
+            metrics: { sockets: "hundreds", peak: "small" },
             events: [
               { type: "hide", nodes: ["gw"] },
               { type: "state", node: "users", label: "500-person team", detail: "team chat", with: true },

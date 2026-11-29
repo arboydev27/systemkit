@@ -157,7 +157,7 @@ export const chatGroupsStage: StageScene = {
             events: [
               { type: "state", node: "fanout", light: "hot", tone: "hot", detail: "a ref per member", opts: { count: 6 } },
               { type: "state", node: "members", detail: "100,000", with: true },
-              { type: "state", node: "history", light: "on", with: true },
+              { type: "state", node: "history", light: "on", detail: "1 canonical copy", with: true },
               { type: "stream", every: 200, routes: [{ path: ["ana", "chat", "history"], w: 1 }, { path: ["history", "fanout", "members"], w: 5, kind: "hot" }] },
               { type: "note", node: "fanout", text: "16,700 writes/s", tone: "hot", with: true },
               { type: "note", node: "members", text: "opens read own inbox", with: true },

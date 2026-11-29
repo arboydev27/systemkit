@@ -7,7 +7,7 @@ import type { StageScene } from "../../../lib/lesson-stage/types";
 // unique index on conversation and key.
 export const chatDeliveryStage: StageScene = {
   id: "chat-delivery",
-  intro: "Follow Ana’s “lunch?” through a lost acknowledgement and a retry, then to Ben’s laptop and his sleeping phone.",
+  intro: "Watch Ana’s “lunch?” get through a lost acknowledgement and a retry, then reach Ben’s laptop and his sleeping phone.",
   metrics: [
     { id: "sent", label: "Ana sees" },
     { id: "copies", label: "Stored copies" },

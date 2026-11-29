@@ -94,7 +94,7 @@ export const chatRecoveryStage: StageScene = {
     },
     {
       title: "The worker dies before it acknowledges",
-      short: "Crash",
+      short: "Worker crash",
       text: "The Delivery worker crashes before it reaches Ben’s laptop or acknowledges the job. Nothing is lost: 30 s after it took the job, the lease runs out and job 1042 is visible again. That is at-least-once: work may repeat, but isn’t dropped.",
       focus: ["jobLease", "jobs", "worker"],
       facts: [["Acknowledged", "no"], ["Delivery", "at least once"]],
@@ -145,7 +145,7 @@ export const chatRecoveryStage: StageScene = {
     },
     {
       title: "An outbox commits the job with the message",
-      short: "Outbox",
+      short: "Outbox commit",
       text: "Message history writes job 1042 in the same database transaction as the message, a pattern called a transactional outbox. Both commit or neither does, so a crash can never leave a stored message with no job for a worker to deliver.",
       focus: ["history", "jobs", "worker2"],
       facts: [["Pattern", "transactional outbox"], ["One commit", "message + job"]],
@@ -158,11 +158,11 @@ export const chatRecoveryStage: StageScene = {
     },
     {
       title: "Watch delivery, not just sends",
-      short: "Monitoring",
+      short: "Delivery lag",
       text: "Monitoring reads queue depth from the Delivery queue and write latency from Message history, but users feel end-to-end delivery lag, so it watches that too, with reconnects and failed pushes. Size by connections and fanout; rate limits and backpressure protect gateways.",
       focus: ["history", "jobs", "monitor"],
       facts: [["Watch", "end-to-end delay"], ["Also", "reconnects, failed pushes"], ["Size by", "connections, fanout"]],
-      changes: ["+ Monitoring", "+ Queue depth, write latency", "~ Delivery lag: what users feel"],
+      changes: ["− Job lease, Worker 1", "+ Monitoring", "+ Queue depth, write latency", "~ Delivery lag: what users feel"],
       events: [
         { type: "hide", nodes: ["jobLease", "worker"] },
         { type: "show", nodes: ["monitor"] },

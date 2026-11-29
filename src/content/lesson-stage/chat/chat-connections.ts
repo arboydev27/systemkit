@@ -48,7 +48,7 @@ export const chatConnectionsStage: StageScene = {
   steps: [
     {
       title: "Placement picks a healthy gateway",
-      short: "Placement",
+      short: "Pick a gateway",
       text: "Ben’s phone signs in and asks where to connect. Placement picks a gateway that is healthy, near the device and under its limits for sockets, memory and outbound queues, and answers: use Gateway 1.",
       focus: ["placement", "benPhone", "gw1"],
       metrics: { routes: 0, cursor: 41, auths: 1 },
@@ -65,7 +65,7 @@ export const chatConnectionsStage: StageScene = {
     },
     {
       title: "Gateway 1 owns the socket, records the route",
-      short: "Register",
+      short: "Register route",
       text: "Ben’s phone connects to Gateway 1 and registers its user and device. Gateway 1 owns the socket while it stays open, and records phone → Gateway 1 in the Route directory, an in-memory store such as Redis.",
       // Gateway 2 stays in focus, idle, so a phone's camera doesn't cut it at the edge (a frame would move a wide one)
       focus: ["benPhone", "gw1", "gw2", "routes"],
@@ -129,7 +129,7 @@ export const chatConnectionsStage: StageScene = {
     },
     {
       title: "The phone reconnects to a healthy gateway",
-      short: "Reconnect",
+      short: "Move to Gateway 2",
       text: "Ben’s phone reconnects: it authenticates again, Placement gives it a new gateway, Gateway 2, and the phone registers there. The Route directory now says phone → Gateway 2. The phone’s cursor is still 41.",
       focus: ["placement", "benPhone", "gw2", "routes"],
       metrics: { routes: 2, auths: 3 },
@@ -172,7 +172,7 @@ export const chatConnectionsStage: StageScene = {
       // Ben's routes and cursor don't belong to the 100,000 clients or the few thousand users
       metrics: { routes: "—", cursor: "—" },
       facts: [["At once", "100,000 auths"], ["Jitter", "over 60 s"]],
-      changes: ["~ 100,000 clients on Gateway 1", "+ Retry at once, jittered or drained"],
+      changes: ["− Ben’s laptop, Message history", "~ 100,000 clients on Gateway 1", "+ Retry at once, jittered or drained"],
       events: [
         // the crowd takes the middle lane, so its cables to both gateways run as plain diagonals on a phone; the
         // gateways close in a little, so the load pill over Gateway 2 keeps clear of a phone's right edge; and

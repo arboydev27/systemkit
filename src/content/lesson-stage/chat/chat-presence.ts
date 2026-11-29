@@ -25,7 +25,8 @@ export const chatPresenceStage: StageScene = {
   // tag on a wide screen, and the step text says who asked. The Presence service carries notes only, never a load pill:
   // the renewals chip carries 150,000/s, and the chips say whose number each is (Ben's two leases, all 4.5 million
   // devices' renewals). The leases show time left as a pill (`opts.level` moves the dial; no `meter`, so no second bar).
-  // The last step drops the channel: its control is about Ben's devices.
+  // The last step drops the channel: its control is about Ben's devices. Heartbeats are requests, so they stay ink in
+  // every step, the load streams too; the leases' and the service's lights show the renewal work.
   nodes: [
     { id: "benPhone", role: "phone", label: "Ben's phone", detail: "beats every 30 s", at: [0, -1] },
     { id: "benLaptop", role: "client", label: "Ben's laptop", detail: "beats every 30 s", at: [0, 1] },
@@ -98,7 +99,7 @@ export const chatPresenceStage: StageScene = {
     {
       title: "Leases live in memory, not the message store",
       short: "Lease load",
-      text: "With Ben’s phone back on, 4.5 million connected devices beating every 30 s make about 150,000 renewals a second. So leases live in an in-memory store such as Redis, not the message database. A restart costs little: the next beats rebuild them.",
+      text: "With Ben’s phone back on, 4.5 million connected devices beating every 30 s make about 150,000 renewals a second. So leases usually live in an in-memory store such as Redis, not the message database. A restart costs little: the next beats rebuild them.",
       metrics: { leases: 2, renewals: { n: 150000, unit: "/s" } },
       facts: [["Connected", "4.5M devices"], ["Store", "in memory, e.g. Redis"]],
       changes: ["~ Ben’s phone back on", "+ 150,000 renewals/s", "~ Leases kept in memory"],
@@ -110,8 +111,8 @@ export const chatPresenceStage: StageScene = {
           type: "stream",
           every: 200,
           routes: [
-            { path: ["benPhone", "presence", "phoneLease"], kind: "work" },
-            { path: ["benLaptop", "presence", "laptopLease"], kind: "work" },
+            { path: ["benPhone", "presence", "phoneLease"] },
+            { path: ["benLaptop", "presence", "laptopLease"] },
           ],
         },
         { type: "note", node: "phoneLease", text: "memory, like Redis", with: true },
@@ -167,8 +168,8 @@ export const chatPresenceStage: StageScene = {
                 type: "stream",
                 every: 200,
                 routes: [
-                  { path: ["benPhone", "presence", "phoneLease"], kind: "work" },
-                  { path: ["benLaptop", "presence", "laptopLease"], kind: "work" },
+                  { path: ["benPhone", "presence", "phoneLease"] },
+                  { path: ["benLaptop", "presence", "laptopLease"] },
                 ],
               },
             ],

@@ -31,7 +31,7 @@ export const chatTransportStage: StageScene = {
     {
       title: "Short polling asks again and again",
       short: "Short polling",
-      text: "With short polling, Ben’s laptop asks the Chat service for updates every 5 seconds, and while nothing is new each reply comes back empty. Ana sends “lunch?” over HTTP, and the laptop sees it only when its next poll asks.",
+      text: "With short polling, Ben’s laptop asks the Chat service for updates every 5 s, and while nothing is new each reply comes back empty. Ana sends “lunch?” over HTTP, and the laptop sees it only when its next poll asks.",
       metrics: { requests: "1 per 5 s", held: "nothing", flow: "client asks" },
       facts: [["Polls", "every 5 s"], ["While quiet", "empty replies"]],
       changes: ["+ A poll every 5 s", "~ Empty replies while quiet", "+ Next poll gets “lunch?”"],
@@ -52,7 +52,7 @@ export const chatTransportStage: StageScene = {
     {
       title: "Empty polls add up at scale",
       short: "Polling cost",
-      text: "Scale it up: 1 million open apps, each polling every 5 seconds, send the Chat service 200,000 requests a second. While traffic is quiet, most come back empty, yet each one still costs work.",
+      text: "Scale it up: 1 million open apps, each polling every 5 s, send the Chat service 200,000 requests a second. While traffic is quiet, most come back empty, yet each one still costs work.",
       focus: ["benLaptop", "chat"],
       metrics: { requests: { n: 200000, unit: "/s", tone: "hot" } },
       facts: [["Open apps", "1 million"], ["Poll every", "5 s"]],
@@ -84,7 +84,7 @@ export const chatTransportStage: StageScene = {
     },
     {
       title: "Server-sent events stream one way",
-      short: "SSE",
+      short: "Server-sent events",
       text: "With server-sent events, Ben’s laptop opens one GET /events and the response stays open. “lunch?” streams down it as an event, one way only, so sends such as Ana’s go over plain HTTP. EventSource reconnects with the last event ID it saw.",
       metrics: { requests: "1 to open", held: "1 response", flow: "server to client" },
       facts: [["Browser API", "EventSource"], ["Suits", "one-way feeds"]],
@@ -101,7 +101,7 @@ export const chatTransportStage: StageScene = {
     },
     {
       title: "A WebSocket starts as an HTTP upgrade",
-      short: "Handshake",
+      short: "Upgrade handshake",
       text: "A WebSocket starts as an HTTP request. Ben’s laptop asks the Gateway to upgrade, the Gateway answers 101 Switching Protocols, and the same connection stays open as one two-way socket.",
       focus: ["benLaptop", "gw"],
       frame: ["benLaptop", "chat", "gw"],
@@ -151,7 +151,7 @@ export const chatTransportStage: StageScene = {
     },
     {
       title: "Pick the simplest transport that fits",
-      short: "Choose",
+      short: "Choose transport",
       // Ana's phone sits this one out, so a phone frames two rows and its labels keep their size
       focus: ["benLaptop", "chat", "gw"],
       text: "Use the simplest transport that meets your latency and scale goals. Try each: a game lobby updating every second keeps one WebSocket open both ways; a support inbox updating every few hours can start with long polling, polling or SSE.",
