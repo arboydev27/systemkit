@@ -18,12 +18,12 @@ export const notificationScopeStage: StageScene = {
   ],
   steps: [
     {
-      title: "Payment alerts are urgent; digests can wait",
+      title: "An alert may be urgent; a digest may wait",
       short: "By urgency",
-      text: "Push, email, SMS and in-app items differ in cost, reach and what their providers confirm. A payment alert is urgent and goes on to the Push service now; a weekly digest may wait at the Notification API. Record each one’s volume, peak and permitted delay.",
+      text: "Push, email, SMS and in-app items differ in cost, reach and what providers confirm. A payment alert, which may be urgent, goes on to the Push service now; a weekly digest may wait at the Notification API. Record each one’s volume, peak and permitted delay.",
       focus: ["product", "api", "push"],
-      facts: [["Payment alert", "urgent"], ["Weekly digest", "may wait"]],
-      changes: ["+ Payment alert: urgent", "+ Weekly digest: may wait"],
+      facts: [["Payment alert", "may be urgent"], ["Weekly digest", "may wait"]],
+      changes: ["+ Payment alert: may be urgent", "+ Weekly digest: may wait"],
       events: [
         { type: "packet", path: ["product", "api", "push"], label: "payment alert" },
         { type: "packet", path: ["product", "api"], label: "weekly digest", kind: "quiet", gap: 160 },
@@ -32,11 +32,11 @@ export const notificationScopeStage: StageScene = {
       ],
     },
     {
-      title: "6 million a day averages 70 a second",
+      title: "6 million a day averages about 70 a second",
       short: "The average",
       text: "Take 2 million users who each receive 3 notifications a day: 6 million a day. Divided by the 86,400 seconds in a day, that averages about 70 a second through the Notification API.",
       metrics: { rate: { n: 70, unit: "/s" } },
-      facts: [["Per day", "2M × 3 = 6 million"], ["Average", "6M ÷ 86,400 s ≈ 70/s"]],
+      facts: [["Per day", "2M × 3 = 6 million"], ["Average", "6M ÷ 86,400 s: about 70/s"]],
       changes: ["+ 2 million users, 3 a day each", "~ About 70 a second on average"],
       events: [
         { type: "state", node: "phone", label: "Phones", detail: "2 million users", opts: { many: true } },
@@ -49,7 +49,8 @@ export const notificationScopeStage: StageScene = {
     {
       title: "A 10-minute digest needs 5,000 a second",
       short: "The burst",
-      text: "A digest sends half of those, 3 million, in 10 minutes. That is 3 million ÷ 600 seconds: 5,000 a second, against an average of 70. Averages hide bursts, so record the peak as well as the daily volume.",
+      focus: ["product", "api", "push"],
+      text: "A digest sends half of those, 3 million, in 10 minutes. That is 3 million ÷ 600 seconds: 5,000 a second, against an average of about 70. Averages hide bursts, so record the peak as well as the daily volume.",
       metrics: { rate: { n: 5000, unit: "/s", tone: "hot" } },
       facts: [["Digest", "3 million in 600 s"], ["Peak", "5,000/s"]],
       changes: ["~ Half the day’s sends in 10 minutes", "~ 70/s → 5,000/s"],
@@ -63,6 +64,7 @@ export const notificationScopeStage: StageScene = {
     {
       title: "Spread over an hour: about 830 a second",
       short: "Spread it",
+      focus: ["product", "api", "push"],
       text: "A digest may wait, so it can be spread over an hour instead: 3 million ÷ 3,600 seconds is about 830 a second. A category’s permitted delay decides how far its sends can spread.",
       metrics: { rate: { n: 830, unit: "/s" } },
       facts: [["10 minutes", "5,000/s"], ["1 hour", "about 830/s"]],
@@ -76,11 +78,11 @@ export const notificationScopeStage: StageScene = {
     {
       title: "First state: our service accepts the alert",
       short: "Accepted by us",
-      text: "Follow one payment alert. The Notification API checks the user’s consent and that push is allowed, as part of the send decision rather than a cleanup step, then accepts the alert: the first state, accepted by our service.",
+      text: "Follow one payment alert. The Notification API accepts it: the first state, accepted by our service. Before any send, it checks the user’s consent and that push is allowed; that check is part of the send decision, not a cleanup step.",
       focus: ["product", "api"],
       metrics: { rate: "—", proven: "Accepted by us" },
       facts: [["State 1", "accepted by us"]],
-      changes: ["+ Consent and push checked", "+ Accepted by our service"],
+      changes: ["+ Accepted by our service", "+ Consent and push checked"],
       events: [
         { type: "state", node: "phone", label: "Phone", detail: "device token", opts: { many: false } },
         { type: "state", node: "product", detail: "payment alert", with: true },
@@ -126,7 +128,7 @@ export const notificationScopeStage: StageScene = {
       text: "Apple’s push service can accept a message for a phone that stays switched off, so acceptance doesn’t prove display. Stays off: the alert is never shown. Turned on: it is shown and opened, a fourth state. The product decides which state each event promises.",
       focus: ["push", "phone"],
       facts: [["State 4", "opened or acted on"]],
-      changes: ["~ Provider acceptance ≠ shown", "+ Opened: a separate state"],
+      changes: ["~ Provider acceptance ≠ shown", "~ State 4: opened or acted on"],
       events: [],
       control: {
         label: "The phone",
@@ -144,7 +146,7 @@ export const notificationScopeStage: StageScene = {
             metrics: { proven: "Opened" },
             events: [
               { type: "state", node: "phone", down: false, detail: "switched on", opts: { items: 0 } },
-              { type: "packet", path: ["push", "phone"], label: "payment alert" },
+              { type: "packet", path: ["push", "phone"], label: "alert" },
               { type: "state", node: "phone", light: "work", opts: { items: 1 } },
               { type: "note", node: "phone", text: "opened: state 4", tone: "work", with: true },
             ],
