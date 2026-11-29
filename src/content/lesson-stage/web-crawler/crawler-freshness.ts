@@ -187,7 +187,7 @@ export const crawlerFreshnessStage: StageScene = {
         { type: "state", node: "host", detail: "Retry-After: 120", light: "hot" },
         // the answer rides on to the frontier, which holds the URL until its retry is due
         { type: "packet", path: ["host", "fetcher", "frontier"], label: "503", kind: "hot", with: true },
-        { type: "state", node: "frontier", light: "on", readout: "retry 1 of 3" },
+        { type: "state", node: "frontier", light: "on", readout: "503: retry 1 of 3" },
       ],
     },
     {

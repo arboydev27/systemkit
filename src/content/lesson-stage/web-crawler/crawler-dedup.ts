@@ -62,7 +62,7 @@ export const crawlerDedupStage: StageScene = {
       frame: ["parser", "filter", "frontier", "fetcher"],
       facts: [["Found", "HTTP://Example.com:80/a/../b#top"], ["Becomes", "http://example.com/b"]],
       metrics: { queued: 0, dropped: 0 },
-      changes: ["~ Scheme and host lowercased", "− Port 80 and #top", "~ /a/../b resolves to /b"],
+      changes: ["~ Scheme and host lowercased", "~ Port 80 and #top removed", "~ /a/../b resolves to /b"],
       events: [
         { type: "state", node: "parser", light: "on" },
         { type: "packet", path: ["parser", "filter"], label: "raw link" },
@@ -90,7 +90,7 @@ export const crawlerDedupStage: StageScene = {
       frame: ["parser", "filter", "seen", "frontier", "fetcher"],
       facts: [["Per URL", "8-byte fingerprint"], ["10 billion URLs", "80 GB"]],
       metrics: { queued: 3, dropped: 1 },
-      changes: ["+ URL-seen set", "+ 3 new URLs queued", "− Repeat of /b dropped before fetching"],
+      changes: ["+ URL-seen set", "+ 3 new URLs queued", "~ Repeat of /b dropped before fetching"],
       events: [
         { type: "packet", path: ["filter", "seen", "filter", "frontier"], label: "3 new URLs", kind: "work" },
         { type: "state", node: "seen", light: "work", opts: { level: 0.5 }, with: true },
@@ -100,7 +100,7 @@ export const crawlerDedupStage: StageScene = {
       ],
     },
     {
-      title: "Same bytes, same hash: a duplicate",
+      title: "A matching hash marks an exact copy",
       short: "Exact copy",
       text: "Content can only be compared after a fetch supplies the bytes. The Fetch worker fetches example.com/b, then example.com/b?ref=feed, and Crawl history stores each body’s SHA-256. The two hashes match: the same bytes reached through two URLs, a cheap duplicate signal.",
       focus: ["frontier", "fetcher", "history"],

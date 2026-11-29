@@ -40,7 +40,7 @@ export const crawlerPolicyStage: StageScene = {
   steps: [
     {
       title: "Fetch robots.txt and cache its rules",
-      short: "Robots.txt",
+      short: "Read robots.txt",
       text: "Before fetching any path on a small blog, the Fetch workers read its robots.txt: a plain text file at the site’s root, standardized in RFC 9309, listing paths that named crawlers are asked to avoid. Robots rules keeps the copy for 24 hours at most.",
       focus: ["robots", "fetcher", "host"],
       frame: ["frontier", "robots", "fetcher", "host"],
@@ -117,14 +117,14 @@ export const crawlerPolicyStage: StageScene = {
       ],
     },
     {
-      title: "A host timer spaces requests 2 s apart",
+      title: "A host timer spaces requests 2 s apart",
       short: "Host timer",
       text: "The Host timer tracks the blog’s next-eligible time and its active requests, and the URL frontier schedules only eligible work. The blog is eligible, so /posts/8 goes out; the timer then holds the blog’s next request for 2 seconds.",
       focus: ["frontier", "timer", "fetcher", "host"],
       frame: ["frontier", "timer", "fetcher", "host"],
       facts: [["Per host", "1 request / 2 s"]],
       metrics: { rate: "1 per 2 s" },
-      changes: ["− Robots rules (still checked)", "+ Host timer", "+ GET /posts/8", "~ Next request in 2 s"],
+      changes: ["~ Robots rules off stage, still checked", "+ Host timer", "+ GET /posts/8", "~ Next request in 2 s"],
       events: [
         // Robots rules sinks away while the URL frontier slides into its place, so the direct link never stands as a
         // long arch over the empty tier; the Host timer arrives beside the frontier.
@@ -167,9 +167,9 @@ export const crawlerPolicyStage: StageScene = {
       ],
     },
     {
-      title: "Politeness costs coverage: 23 days a pass",
+      title: "Politeness costs coverage: 23 days a pass",
       short: "Coverage cost",
-      text: "At one request every 2 seconds, a host allows 43,200 fetches a day, so a site with one million URLs takes about 23 days a pass. Crawl-delay is non-standard, so you set the pace. Group hostnames carefully: many small sites can share one server.",
+      text: "At one request every 2 seconds, a host allows 43,200 fetches a day, so a site with one million URLs takes about 23 days a pass. Crawl-delay is non-standard, so set your own pace. Group hostnames carefully: separate limits for small sites on one server add up.",
       focus: ["timer", "host"],
       frame: ["frontier", "timer", "fetcher", "host", "hostB"],
       facts: [["1 request / 2 s", "43,200 a day"], ["1 million URLs", "≈ 23 days a pass"], ["Crawl-delay", "ignored by Google"]],

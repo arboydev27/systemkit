@@ -83,7 +83,7 @@ export const crawlerFrontierStage: StageScene = {
       ],
     },
     {
-      title: "Held to 1 request/s, the rest wait 2.8 h",
+      title: "Held to 1 request/s, the rest wait 2.8 h",
       short: "Stall",
       text: "Held to host A’s 1 request a second instead, the 10,000 URLs need about 2.8 hours. The Fetch worker sits blocked between requests, and host B’s links, with any important page found later, wait behind them the whole time.",
       focus: ["fifo", "fetcher", "host"],
@@ -104,7 +104,7 @@ export const crawlerFrontierStage: StageScene = {
       text: "So split the decision. The Prioritizer takes the place of the single line and ranks each link by the product’s goal: important or recently changed pages first. Priority answers which URLs matter, not when a host may be fetched.",
       focus: ["parser", "prio"],
       frame: ["parser", "prio", "fetcher", "host"],
-      changes: ["− FIFO queue", "+ Prioritizer", "~ Links ranked by value"],
+      changes: ["+ Prioritizer, in the FIFO’s place", "~ Links ranked by value"],
       events: [
         { type: "hide", nodes: ["fifo"] },
         { type: "state", node: "host", light: "idle", tone: "", readout: "", with: true },
@@ -120,7 +120,7 @@ export const crawlerFrontierStage: StageScene = {
     {
       title: "Host queues say when a URL may go",
       short: "Host queues",
-      text: "Behind it, the URL frontier keeps a row per host: A on top, then B, then C. The Host timer holds each host’s next-eligible time, the earliest its next request may go; host A’s is 1 second away. The Mercator research crawler used this split: priority queues in front, per-host politeness queues behind.",
+      text: "Behind it, the URL frontier keeps a row per host. The Host timer holds each host’s next-eligible time, the earliest its next request may go; host A’s is 1 second away. The Mercator research crawler used this split: priority queues in front, per-host politeness queues behind.",
       focus: ["prio", "frontier", "timer"],
       frame: ["prio", "frontier", "timer", "fetcher", "host"],
       facts: [["Row 1", "host A: 10,000"], ["Row 2", "host B"], ["Row 3", "host C, low priority"]],
@@ -128,8 +128,8 @@ export const crawlerFrontierStage: StageScene = {
       events: [
         { type: "hide", nodes: ["parser"] },
         { type: "show", nodes: ["frontier", "timer"], at: { fetcher: [3.3, 0], host: [3.3, 1.7] }, with: true },
-        { type: "packet", path: ["prio", "frontier"], label: "10,000 for host A" },
-        { type: "packet", path: ["prio", "frontier"], label: "host B, C URLs", gap: 160 },
+        { type: "packet", path: ["prio", "frontier"], label: "10,000 for host A", kind: "work" },
+        { type: "packet", path: ["prio", "frontier"], label: "host B, C URLs", kind: "work", gap: 160 },
         { type: "state", node: "frontier", light: "on", opts: { items: 3 } },
         { type: "note", node: "frontier", text: "rows: host A, B, C", with: true },
         { type: "state", node: "timer", light: "on", meter: 1, readout: "next in 1 s" },
@@ -138,7 +138,7 @@ export const crawlerFrontierStage: StageScene = {
     {
       title: "Pick a valuable URL whose host is eligible",
       short: "Selector",
-      text: "A selector takes the most valuable URL whose host is eligible. Host A must wait, so host B’s URL goes first; once host A’s second is up, its URL goes. Low-priority host C still gets a turn instead of starving. The cost: state for every host, and a selector that skips waiting hosts quickly.",
+      text: "A selector takes the most valuable URL whose host is eligible. Host A must wait, so host B’s URL goes first, then host A’s once its second is up. Low-priority host C isn’t starved. The cost: state for every host, and a selector that skips waiting hosts quickly.",
       focus: ["frontier", "timer", "fetcher", "host"],
       frame: ["prio", "frontier", "timer", "fetcher", "host"],
       facts: [["Fairness", "host C gets a turn"], ["Cost", "state for every host"]],
@@ -150,7 +150,7 @@ export const crawlerFrontierStage: StageScene = {
         { type: "state", node: "frontier", opts: { mark: 1 }, with: true },
         { type: "packet", path: ["frontier", "fetcher"], label: "host B URL" },
         { type: "state", node: "fetcher", light: "on", with: true },
-        { type: "state", node: "timer", light: "work", meter: 0, readout: "eligible" },
+        { type: "state", node: "timer", light: "work", meter: 0, readout: "eligible now" },
         { type: "state", node: "frontier", opts: { mark: 0 }, with: true },
         { type: "packet", path: ["frontier", "fetcher", "host"], label: "host A URL" },
         { type: "state", node: "host", light: "on", readout: "1 request/s" },
@@ -163,7 +163,7 @@ export const crawlerFrontierStage: StageScene = {
     {
       title: "Queued and leased state survives a restart",
       short: "Durable",
-      text: "The URL frontier keeps queued and leased URLs in durable storage, with small memory buffers for hot operations. For each URL it records why it waits, when it may run, its retries and its next recrawl. After a restart nothing is lost: host A still has 9,999 waiting.",
+      text: "The URL frontier keeps queued URLs, and leased ones claimed by a worker for a limited time, in durable storage with small memory buffers for hot operations. Per URL it records why it waits and when it may run. After a restart, host A still has 9,999 waiting.",
       focus: ["frontier"],
       frame: ["prio", "frontier", "timer", "fetcher", "host"],
       facts: [["Per URL", "why waiting, when it may run"], ["Also", "retries, next recrawl"]],
@@ -181,7 +181,7 @@ export const crawlerFrontierStage: StageScene = {
     {
       title: "A Bloom filter rejects seen URLs cheaply",
       short: "Bloom filter",
-      text: "The URL-seen set is a Bloom filter, a compact bit array: 10 bits per URL hold a billion URLs in 1.25 GB. It answers “definitely new” or “probably seen”, and about 1% of new URLs get “probably seen”: link 2 is skipped, never fetched. Where losing a page matters, don’t make it the only test.",
+      text: "The URL-seen set is a Bloom filter, a compact bit array: 10 bits per URL hold a billion URLs in 1.25 GB. About 1% of new URLs get “probably seen” instead of “definitely new”, so link 2 is never fetched. Don’t make it the only test where losing a page matters.",
       focus: ["parser", "seen", "prio"],
       frame: ["parser", "seen", "prio", "frontier", "timer"],
       facts: [["Bits per URL", "10"], ["1 billion URLs", "1.25 GB"], ["False positives", "about 1%"]],

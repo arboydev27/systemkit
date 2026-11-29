@@ -9,7 +9,7 @@ import type { StageScene } from "../../../lib/lesson-stage/types";
 // the same key keeps one stored copy and the 15 links are already queued (at-least-once processing).
 export const crawlerPipelineStage: StageScene = {
   id: "crawler-pipeline",
-  intro: "Follow one page from a leased URL to a stored document and 15 new URLs, then crash the worker halfway.",
+  intro: "Follow one page from a leased URL to a stored document and 15 new URLs, then crash the worker before the lease completes.",
   metrics: [
     { id: "links", label: "Links found" },
     { id: "fresh", label: "New URLs" },
@@ -39,7 +39,7 @@ export const crawlerPipelineStage: StageScene = {
   ],
   steps: [
     {
-      title: "A worker leases one URL for 5 minutes",
+      title: "A worker leases one URL for 5 minutes",
       short: "Lease",
       text: "Seed URLs wait in the URL frontier, the durable list of URLs to fetch. The Fetch worker leases example.org/guide: it claims the URL for a limited time, here an example lease of 5 minutes.",
       focus: ["frontier", "fetcher"],
@@ -54,7 +54,7 @@ export const crawlerPipelineStage: StageScene = {
       ],
     },
     {
-      title: "The fetch returns 200 and 180 KB",
+      title: "The fetch returns 200 and 180 KB",
       short: "Fetch",
       text: "Before it fetches, the Fetch worker checks crawl policy and resolves the host. It fetches example.org/guide with bounds, gets a 200 response of 180 KB from the Web host, and records the outcome.",
       focus: ["fetcher", "host"],
@@ -89,7 +89,7 @@ export const crawlerPipelineStage: StageScene = {
       focus: ["parser", "filter", "frontier"],
       facts: [["Found", "40"], ["Dropped", "25"], ["New", "15"]],
       metrics: { fresh: 15 },
-      changes: ["− 25 seen or out of scope", "+ 15 new frontier entries"],
+      changes: ["~ 25 dropped: seen or out of scope", "+ 15 new frontier entries"],
       events: [
         { type: "packet", path: ["parser", "filter"], label: "40 links" },
         // a readout, not a note: the frontier already shows one, and this step frames all three phone rows

@@ -63,7 +63,7 @@ export const crawlerFetchStage: StageScene = {
       ],
     },
     {
-      title: "A 10 MB gzip would unpack to 10 GB",
+      title: "A 10 MB gzip would unpack to 10 GB",
       short: "Gzip bomb",
       text: "Another response from example.org is a 10 MB gzip body. Gzip can expand about 1,000 times, so it would become 10 GB in memory. The Fetch worker caps the decompressed size, not just the transfer: at 20 MB it closes the stream and records why.",
       focus: ["fetcher", "check", "host"],
@@ -133,7 +133,7 @@ export const crawlerFetchStage: StageScene = {
       frame: ["fetcher", "parser", "renderer"],
       facts: [["Links resolved", "final URL, valid base"], ["Kept", "status, type, fetch time"]],
       metrics: { body: "180 KB" },
-      changes: ["+ Parser", "+ 40 links found", "− Unsupported schemes dropped"],
+      changes: ["+ Parser", "+ 40 links found", "~ Unsupported schemes dropped"],
       events: [
         { type: "hide", nodes: ["dns", "check", "host", "meta"] },
         { type: "state", node: "fetcher", light: "on", with: true },

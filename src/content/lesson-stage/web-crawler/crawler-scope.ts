@@ -44,7 +44,7 @@ export const crawlerScopeStage: StageScene = {
     {
       title: "Seeds start a loop of fetching and finding",
       short: "Discovery loop",
-      text: "A crawler starts from a seed list of URLs. The URL frontier holds URLs waiting to be fetched. A fetch worker takes example.org/guide, downloads it from its web host, extracts its links and sends useful new ones back to the frontier.",
+      text: "A crawler starts from the Seed list, its starting URLs. The URL frontier holds URLs waiting to be fetched. The Fetch worker takes example.org/guide, downloads it from the Web host, extracts its links and sends useful new ones back to the frontier.",
       changes: ["+ Seed URLs in the frontier", "+ example.org/guide fetched", "+ New links scheduled"],
       events: [
         { type: "packet", path: ["seeds", "frontier"], label: "seed URLs" },
@@ -65,7 +65,7 @@ export const crawlerScopeStage: StageScene = {
       focus: ["fetcher", "index", "store"],
       frame: ["frontier", "fetcher", "host", "index", "store"],
       facts: [["In scope", "domains, content types"], ["Keep", "how many, how long"], ["Freshness", "how soon changes show"]],
-      changes: ["+ Search index: documents", "+ Page store: fetched bytes", "~ Purpose sets what is kept", "− Seed list, now in the frontier"],
+      changes: ["+ Search index: documents", "+ Page store: fetched bytes", "~ Purpose sets what is kept", "~ Seed list now in the URL frontier"],
       events: [
         // The seeds live in the frontier now; with the Seed list gone a phone shows three rows, not four.
         { type: "hide", nodes: ["seeds"] },
@@ -77,9 +77,9 @@ export const crawlerScopeStage: StageScene = {
       ],
     },
     {
-      title: "600 million fetches a month: about 230/s",
+      title: "600 million fetches a month is about 230/s",
       short: "Count fetches",
-      text: "Capacity starts with attempts, not stored pages. As an illustration, 600 million fetches a month is roughly 230 fetches a second on average over 30 days. Each attempt costs a request, whether or not its page is kept.",
+      text: "Capacity starts with attempts, not just stored pages. As an illustration, 600 million fetches a month is roughly 230 fetches a second on average over 30 days. Each attempt costs a request, whether or not its page is kept.",
       focus: ["frontier", "fetcher", "host"],
       facts: [["Per month", "600 million"], ["Average", "≈ 230/s over 30 days"]],
       metrics: { fetches: { n: 230, unit: "/s" } },
@@ -88,12 +88,12 @@ export const crawlerScopeStage: StageScene = {
         { type: "state", nodes: ["index", "store"], light: "idle" },
         { type: "stream", every: 240, routes: [{ path: ["frontier", "fetcher", "host"] }] },
         { type: "state", node: "fetcher", light: "on", with: true },
-        { type: "state", node: "host", light: "on", readout: "230 fetches/s", with: true },
+        { type: "state", node: "host", light: "on", readout: "230/s, all hosts", with: true },
       ],
     },
     {
-      title: "150 KB pages: 35 MB/s and 90 TB a month",
-      short: "Bytes",
+      title: "150 KB pages make 35 MB/s and 90 TB a month",
+      short: "Count bytes",
       text: "If pages average 150 KB, 230 fetches a second download about 35 MB a second, or about 280 Mbit/s. Over a month that is 90 TB of raw bytes, before anything is kept.",
       // The same camera as the last step on a phone: requests still go out, and each brings a page back.
       focus: ["frontier", "fetcher", "host"],
@@ -103,11 +103,11 @@ export const crawlerScopeStage: StageScene = {
       events: [
         { type: "packet", path: ["host", "fetcher"], label: "150 KB page", kind: "response" },
         { type: "stream", every: 220, routes: [{ path: ["frontier", "fetcher", "host"] }, { path: ["host", "fetcher"], kind: "response" }] },
-        { type: "state", node: "host", light: "work", readout: "35 MB/s", with: true },
+        { type: "state", node: "host", light: "work", readout: "35 MB/s, all hosts", with: true },
       ],
     },
     {
-      title: "Keeping every fetch 5 years takes 5.4 PB",
+      title: "Keeping every fetch 5 years takes 5.4 PB",
       short: "Retention",
       text: "Keeping every fetch for five years would take 5.4 PB, 60 months of 90 TB. A search index storing only parsed text avoids it. Peak load, retries, redirects and recrawls add fetches, so the real budget is higher.",
       focus: ["host", "fetcher", "index", "store"],
@@ -134,17 +134,18 @@ export const crawlerScopeStage: StageScene = {
       facts: [["Sources", "3 partner sites"], ["Read", "sitemap, API or feed"]],
       // The crawl's numbers don't describe three partner sites: clear them.
       metrics: { fetches: "—", bw: "—", bytes: "—" },
-      changes: ["− URL frontier, fetch worker", "− Page store", "+ Feed reader", "~ 3 partner sites"],
+      changes: ["+ Feed reader", "~ Replaces URL frontier, Fetch worker, Page store", "~ 3 partner sites"],
       events: [
         { type: "hide", nodes: ["frontier", "fetcher", "store"] },
         { type: "state", node: "index", light: "idle", with: true },
-        { type: "state", node: "host", light: "idle", readout: "", detail: "3 partner sites", with: true },
+        { type: "state", node: "host", light: "idle", readout: "", detail: "publishes feeds", with: true },
         { type: "show", nodes: ["reader"], at: { host: [1, 0], index: [3, 0] } },
+        { type: "state", node: "host", readout: "3 partner sites" },
         { type: "packet", path: ["host", "reader"], label: "sitemap + feed", kind: "response" },
         { type: "state", node: "reader", light: "on" },
         { type: "packet", path: ["reader", "index"], label: "documents", kind: "work" },
         { type: "state", node: "index", light: "work" },
-        { type: "note", node: "reader", text: "cheaper than crawling", tone: "work", with: true },
+        { type: "note", node: "reader", text: "usually cheaper", tone: "work", with: true },
       ],
     },
   ],

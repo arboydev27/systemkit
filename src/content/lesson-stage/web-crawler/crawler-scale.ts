@@ -52,7 +52,7 @@ export const crawlerScaleStage: StageScene = {
       short: "One owner",
       text: "A shard is one scheduler’s slice of the hosts. The Host router hashes each host to one of 20 shards, and example.org lands on Scheduler A. One place now owns that host’s rate policy, however many workers fetch for it.",
       focus: ["router", "schedA"],
-      frame: ["router", "schedA", "fetcher", "host"],
+      frame: ["router", "schedA", "fetcher"],
       facts: [["Shards", "20"], ["example.org", "Scheduler A"]],
       metrics: { shards: 20 },
       changes: ["+ example.org → Scheduler A", "~ One owner per host"],
@@ -89,9 +89,9 @@ export const crawlerScaleStage: StageScene = {
     {
       title: "A 21st shard moves only about 5% of hosts",
       short: "New shard",
-      text: "Scheduler B joins as the 21st shard. A consistent-hash ring moves about 5% of hosts to it, example.org among them; modulo hashing would move about 95%. The ring doesn’t fix hot hosts or stalled workers, and every shard adds failure modes, so add shards only when a scheduler’s memory or CPU runs out.",
+      text: "Scheduler B joins as the 21st shard. A consistent-hash ring moves about 5% of hosts to it, example.org among them; modulo hashing would move about 95%. The ring doesn’t fix hot hosts or stalled workers, and shards add failure modes: add one only when a scheduler’s memory or CPU runs out.",
       focus: ["router", "schedA", "schedB"],
-      frame: ["router", "schedA", "schedB", "fetcher", "host"],
+      frame: ["router", "schedA", "schedB", "fetcher"],
       facts: [["Ring", "about 5% move"], ["Modulo", "about 95% move"]],
       metrics: { shards: 21, moved: { n: 5, unit: "%" } },
       changes: ["+ Scheduler B, the 21st shard", "~ About 5% of hosts move", "~ example.org now maps to B"],
@@ -109,13 +109,13 @@ export const crawlerScaleStage: StageScene = {
     },
     {
       title: "Hand over in order: stop, save, start",
-      short: "Handover",
+      short: "Saved handover",
       text: "Scheduler A stops scheduling example.org and saves its next-eligible time with the ownership change: last fetch 12:00:00, so next eligible 12:00:02 (example times). Only then does Scheduler B start, and its first fetch waits until 12:00:02.",
       focus: ["schedA", "router", "schedB", "fetcher", "host"],
       frame: ["router", "schedA", "schedB", "fetcher", "host"],
       facts: [["Last fetch", "12:00:00"], ["Next eligible", "12:00:02"]],
       metrics: { rate: { n: 1, unit: " per 2 s" } },
-      changes: ["− A stops scheduling example.org", "+ Saved: next eligible 12:00:02", "+ B fetches at 12:00:02"],
+      changes: ["~ A stops scheduling example.org", "+ Saved: next eligible 12:00:02", "+ B fetches at 12:00:02"],
       events: [
         { type: "state", node: "router", light: "idle" },
         { type: "state", node: "schedA", light: "on", opts: { count: 2 }, with: true },
@@ -174,8 +174,8 @@ export const crawlerScaleStage: StageScene = {
     },
     {
       title: "Watch per-host signals, not total QPS",
-      short: "Signals",
-      text: "More workers raise total fetches a second, but example.org still allows 1 per 2 s, so its queue in Scheduler B ages. Crawl health watches queue age by priority, change-detection lag and per-host request rates, with errors, robots denials, bytes and duplicate ratio. These show the host falling behind before total QPS does.",
+      short: "Per-host signals",
+      text: "More workers raise total fetches a second, but example.org still allows 1 per 2 s, so its queue in Scheduler B ages. Crawl health watches queue age by priority, change-detection lag and per-host request rates. These show the host falling behind before total QPS does.",
       focus: ["schedB", "fetcher", "host", "health"],
       frame: ["schedB", "fetcher", "host", "health"],
       facts: [["Fleet", "more fetches/s"], ["example.org", "still 1 per 2 s"]],
@@ -186,10 +186,11 @@ export const crawlerScaleStage: StageScene = {
         { type: "state", node: "fetcher", light: "on", detail: "more workers", with: true },
         { type: "show", nodes: ["host", "health"] },
         { type: "state", node: "host", light: "on", tone: "", readout: "1 per 2 s", with: true },
-        // Leases for B's other hosts end at the workers; one in four goes on to example.org, still one every 2 s.
+        // Twice step 2's traffic from more workers: leases for B's other hosts end at the workers, and one in eight goes
+        // on to example.org, still one every 2 s.
         {
-          type: "stream", every: 500, routes: [
-            { path: ["schedB", "fetcher"], w: 3 },
+          type: "stream", every: 250, routes: [
+            { path: ["schedB", "fetcher"], w: 7 },
             { path: ["schedB", "fetcher", "host"], w: 1 },
           ],
         },
