@@ -22,7 +22,7 @@ import type { StageScene } from "../../../lib/lesson-stage/types";
 // over the Coordinator's notes.
 export const kvPathsStage: StageScene = {
   id: "kv-paths",
-  intro: "Follow one write into a replica’s log and memtable, see where it becomes durable, then follow a read.",
+  intro: "Watch one write reach a replica’s log and memtable, see where it becomes durable, then follow a read.",
   metrics: [
     { id: "acked", label: "Acked writes" },
     { id: "durable", label: "Durable writes" },

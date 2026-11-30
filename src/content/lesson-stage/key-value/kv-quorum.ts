@@ -96,7 +96,6 @@ export const kvQuorumStage: StageScene = {
       title: "An unfinished write reaches only A",
       short: "Unfinished write",
       text: "The Client puts v3, and so far it reaches only A. A acks, but that is one of the two acks W\u00a0=\u00a02 needs, so the put hasn’t finished and the Client has no answer yet. B still holds v2 and C v1.",
-      focus: ["client", "coord", "a"],
       frame: ["client", "coord", "a", "b", "c"],
       facts: [["v3", "on A only, not acked"], ["Latest acked", "v2"]],
       changes: ["+ v3 on Replica A", "~ Put of v3 waits: 1 of 2 acks"],
@@ -156,7 +155,7 @@ export const kvQuorumStage: StageScene = {
     },
     {
       title: "Try the lab’s settings",
-      short: "Settings",
+      short: "Lab settings",
       text: "Waiting on more replicas costs latency and availability. The lab’s Replicas 1–3 are A–C. W\u00a0=\u00a0R\u00a0=\u00a02: any two include A or B. W\u00a0=\u00a0R\u00a0=\u00a01: only A holds v2, so 2 in 3 reads are stale. W\u00a0=\u00a03, C down: writes fail.",
       frame: ["client", "coord", "a", "b", "c"],
       facts: [["W = R = 2", "stale 0% · 1 down ok"], ["W = R = 1", "fastest · stale 67%"], ["W = 3", "fails with 1 down"]],

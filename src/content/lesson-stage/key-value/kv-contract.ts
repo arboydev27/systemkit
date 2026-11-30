@@ -51,7 +51,7 @@ export const kvContractStage: StageScene = {
         { type: "packet", path: ["client", "store"], label: "late orders in EU?" },
         { type: "state", node: "store", light: "on" },
         { type: "note", node: "store", text: "no key: scan every value", tone: "hot" },
-        { type: "packet", path: ["store", "client"], label: "no key to look up", kind: "quiet" },
+        { type: "packet", path: ["store", "client"], label: "no key", kind: "quiet" },
       ],
     },
     {
@@ -74,7 +74,7 @@ export const kvContractStage: StageScene = {
     },
     {
       title: "Write down what an ok promises",
-      short: "Promises",
+      short: "What ok means",
       text: "The contract must say whether an acknowledged write survives a crash. Here the Key-value store acknowledged put(order:42), crashes, restarts, and get(order:42) still returns it. The contract must also say whether every read reflects the latest acknowledged write.",
       focus: ["client", "store"],
       frame: ["client", "store"],
@@ -113,7 +113,7 @@ export const kvContractStage: StageScene = {
     },
     {
       title: "2 TB outgrows one machine",
-      short: "Outgrown",
+      short: "Outgrown at 2 TB",
       text: "Numbers turn the contract into decisions: 2 billion keys at 1 KB each is 2 TB before copies, twice the 1 TB one node comfortably holds. The Standby holds the same 2 TB, so a copy adds no room: the data set forces distribution.",
       focus: ["client", "store", "standby"],
       frame: ["client", "store", "standby"],
@@ -152,7 +152,7 @@ export const kvContractStage: StageScene = {
     },
     {
       title: "A lost node leaves 1 TB to rebuild",
-      short: "Rebuild",
+      short: "Rebuild 1 TB",
       text: "A promise to survive machine failure forces recovery into the contract. When one of the six nodes fails, its slice is gone: up to 1 TB that must be rebuilt from the other copies before every key has three again.",
       focus: ["cluster"],
       frame: ["client", "cluster"],

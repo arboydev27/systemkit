@@ -136,7 +136,7 @@ export const kvReplicationStage: StageScene = {
         { type: "note", node: "a", text: "write" },
         { type: "note", node: "c", text: "write", with: true },
         { type: "note", node: "d", text: "write", with: true },
-        { type: "state", node: "coord", readout: "2 → 6 TB" },
+        { type: "state", node: "coord", readout: "6 TB" },
       ],
     },
   ],

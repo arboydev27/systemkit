@@ -15,7 +15,7 @@ import type { StageScene } from "../../../lib/lesson-stage/types";
 export const kvConflictsStage: StageScene = {
   id: "kv-conflicts",
   layout: "timeline",
-  intro: "Watch two shoppers change one cart from the same version, then see the clocks catch the conflict.",
+  intro: "Watch two shoppers change one cart from the same version, see the clocks catch the conflict, then replay it under last-write-wins.",
   metrics: [
     { id: "alice", label: "Alice’s clock" },
     { id: "bob", label: "Bob’s clock" },
@@ -69,8 +69,8 @@ export const kvConflictsStage: StageScene = {
     },
     {
       title: "Neither clock includes the other",
-      short: "Siblings",
-      text: "X and Y swap versions and compare counter by counter: {X:2} is ahead on X, {X:1, Y:1} is ahead on Y. Neither includes the other, so they are concurrent siblings and both replicas keep both. Had Bob read {X:2} first, his write would be {X:2, Y:1} and replace it.",
+      short: "Siblings kept",
+      text: "X and Y swap versions and compare counter by counter: {X:2} is ahead on X, {X:1, Y:1} on Y. Neither includes the other, so both replicas keep both as concurrent siblings. Had Bob read {X:2} first, his {X:2, Y:1} would replace it.",
       focus: ["x", "y"],
       metrics: { kept: { n: 2, unit: " of 2" } },
       facts: [["Ahead", "X on Alice’s · Y on Bob’s"], ["Had Bob read {X:2}", "{X:2, Y:1} replaces it"]],
@@ -84,8 +84,8 @@ export const kvConflictsStage: StageScene = {
     },
     {
       title: "The next reader merges both carts",
-      short: "Merge",
-      text: "Alice reads next and receives both carts. She merges them into one with the book and the lamp and writes it back through X as {X:3, Y:1}, which includes both. Dynamo’s paper describes this cart merge, but a plain union can bring back an item someone removed.",
+      short: "Carts merged",
+      text: "Alice reads next and gets both carts. She merges them, book and lamp, and writes the result through X as {X:3, Y:1}, which includes both. Amazon’s Dynamo paper describes this merge; a plain union can bring back a removed item.",
       focus: ["alice", "x"],
       metrics: { alice: "{X:3,Y:1}", kept: { n: 2, unit: " of 2" } },
       facts: [["Merged", "{X:3, Y:1}: book + lamp"], ["Costs", "metadata, tombstones, retries"]],

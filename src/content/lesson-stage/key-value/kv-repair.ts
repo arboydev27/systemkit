@@ -34,7 +34,7 @@ export const kvRepairStage: StageScene = {
   steps: [
     {
       title: "Replicas drift where nothing looks",
-      short: "Drift",
+      short: "Replicas drift",
       text: "Replica A holds order:42 at v2, but Replica B still has v1: the hint meant for B expired. The key is rarely read, so no read-time fix reaches it either. Comparing the two replicas key by key would mean sending all 1 million keys.",
       frame: ["a", "b"],
       metrics: { cmp: 0, keys: 1000000 },
@@ -108,8 +108,8 @@ export const kvRepairStage: StageScene = {
     },
     {
       title: "A delete leaves a tombstone",
-      short: "Tombstone",
-      text: "While B was away, order:17 was deleted on A. Had A simply removed it, B’s v1 would look like new data, and repair would copy it back. So the delete writes a tombstone recording it and its version, v2. Repair sends it, and B drops v1.",
+      short: "Tombstone sent",
+      text: "While B was away, order:17 was deleted on A. Had A removed it, B’s v1 would look like new data, and repair would copy it back. So the delete writes a tombstone recording it and its version, v2. Repair sends it, and B drops v1.",
       focus: ["a", "b"],
       frame: ["a", "b", "treeA", "treeB"],
       facts: [["Tombstone", "order:17 deleted, v2"], ["Without one", "v1 is copied back"]],
@@ -135,7 +135,7 @@ export const kvRepairStage: StageScene = {
         { type: "state", node: "a", light: "work", readout: "tombstone v2" },
         { type: "state", node: "b", down: true, light: "hot", tone: "hot", readout: "order:17 v1", with: true },
         { type: "pause", ms: 500 },
-        { type: "state", node: "a", light: "idle", readout: "purged day 10" },
+        { type: "state", node: "a", light: "idle", readout: "purged" },
         { type: "pause", ms: 300 },
         { type: "state", node: "b", down: false, light: "idle", tone: "" },
         { type: "note", node: "b", text: "away 14 days", with: true },

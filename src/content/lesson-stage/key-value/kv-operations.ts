@@ -37,7 +37,7 @@ export const kvOperationsStage: StageScene = {
     {
       title: "Measure freshness, not just latency",
       short: "Canary reads",
-      text: "Clients send peak traffic, 60% of each rack’s capacity. Each second Monitoring writes a canary key through the Coordinator and reads it back from every rack: all three return it 1 s old. A green get() latency chart alone could hide a rack that hasn’t converged.",
+      text: "Clients send peak traffic, 60% of each rack’s capacity. Each second Monitoring writes a canary key through the Coordinator and reads it back from every rack: all three return it 1 s old. A green get() latency chart could hide a rack that hasn’t converged.",
       frame: ["clients", "mon", "coord", "r1", "r2", "r3"],
       metrics: { ops: "ok", hints: 0, load: { n: 60, unit: "%" } },
       facts: [["Canary", "written each second"], ["Read back", "from all 3 racks"], ["Also watch", "p99, hints, repair age"]],
@@ -53,8 +53,8 @@ export const kvOperationsStage: StageScene = {
         { type: "packet", path: ["r1", "coord"], label: "1 s old", kind: "response" },
         { type: "packet", path: ["r2", "coord"], label: "1 s old", kind: "response", with: true },
         { type: "packet", path: ["r3", "coord"], label: "1 s old", kind: "response", with: true },
-        { type: "packet", path: ["coord", "mon"], label: "3 of 3: 1 s old", kind: "response" },
-        { type: "state", node: "mon", light: "work", readout: "3 of 3 fresh" },
+        { type: "state", node: "coord", opts: { count: 3, items: 3 } },
+        { type: "state", node: "mon", light: "work", readout: "3 of 3 fresh", with: true },
       ],
     },
     {
@@ -62,7 +62,7 @@ export const kvOperationsStage: StageScene = {
       short: "One rack down",
       text: "The drill stops Rack 1 at peak. With N = 3 and W = R = 2, Racks 2 and 3 still answer every read and write, though tail latency (p99) may rise. The Coordinator keeps hints for Rack 1, so the hint backlog grows.",
       frame: ["clients", "mon", "coord", "r1", "r2", "r3"],
-      metrics: { hints: "growing" },
+      metrics: { hints: "growing", load: "—" },
       facts: [["Acks", "2 of 3: W = 2 met"], ["Expect", "ok · slower p99 · hints"], ["Also drill", "partitions, membership, DC loss"]],
       changes: ["~ Rack 1 stopped", "+ Hints for Rack 1", "~ Quorum ops still ok"],
       events: [
@@ -77,7 +77,7 @@ export const kvOperationsStage: StageScene = {
     {
       title: "Survivors carry 1.5 times the traffic",
       short: "Survivors at 90%",
-      text: "Rack 1’s share of the traffic moves to Racks 2 and 3, so each carries 1.5 times its load: 60% becomes 90%. That holds. A rack running above about 66% would pass 100% during the drill and overload.",
+      text: "While Rack 1 is stopped, its share of the traffic moves to Racks 2 and 3, so each carries 1.5 times its load: 60% becomes 90%. That holds. A rack running above about 66% would pass 100% during the drill and overload.",
       frame: ["clients", "mon", "coord", "r1", "r2", "r3"],
       metrics: { load: { n: 90, unit: "%" } },
       facts: [["Before", "60% a rack"], ["After", "60% × 1.5 = 90%"], ["Overloads above", "about 66%"]],
@@ -98,6 +98,7 @@ export const kvOperationsStage: StageScene = {
       events: [
         { type: "state", node: "r1", down: false, light: "idle", tone: "", readout: "behind" },
         { type: "state", node: "mon", readout: "2 of 3 fresh", with: true },
+        { type: "stream", every: 260, routes: [{ path: ["clients", "coord", "r1"] }, { path: ["clients", "coord", "r2"] }, { path: ["clients", "coord", "r3"] }] },
         { type: "packet", path: ["coord", "r1"], label: "hints for Rack 1", kind: "work" },
         { type: "state", node: "r1", readout: "repairing" },
         { type: "state", node: "coord", light: "work", opts: { count: 3, items: 0 }, with: true },
@@ -105,7 +106,6 @@ export const kvOperationsStage: StageScene = {
         { type: "state", nodes: ["r1", "r2", "r3"], light: "work", meter: 0.6, readout: "1 s old" },
         { type: "state", node: "mon", readout: "3 of 3 fresh", with: true },
         { type: "note", node: "coord", text: "hints replayed: 0 left", tone: "work", with: true },
-        { type: "stream", every: 260, routes: [{ path: ["clients", "coord", "r1"] }, { path: ["clients", "coord", "r2"] }, { path: ["clients", "coord", "r3"] }] },
       ],
     },
     {
@@ -150,7 +150,7 @@ export const kvOperationsStage: StageScene = {
         { type: "packet", path: ["coord", "clients"], label: "ok", kind: "response", lost: true },
         { type: "note", node: "clients", text: "timed out" },
         { type: "packet", path: ["clients", "coord"], label: "retry · ID 7" },
-        { type: "note", node: "coord", text: "ID 7 seen: not repeated", tone: "work" },
+        { type: "note", node: "coord", text: "ID 7: applied once", tone: "work" },
       ],
     },
   ],
