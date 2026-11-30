@@ -19,7 +19,7 @@ export const osTrafficStage: StageScene = {
     {
       title: "Monthly users are not a server’s load",
       short: "Monthly users",
-      text: "Users stands for 20,000 monthly active users: people who use the app at least once a month. The number sounds large, but the App server never sees a month. It sees requests such as GET /invoices, counted per second.",
+      text: "Users are the app’s 20,000 monthly active users (MAU): people who use it at least once a month. The number sounds large, but the App server never sees a month. It sees requests such as GET /invoices, counted per second.",
       facts: [["Monthly active users", "20,000"], ["Server sees", "requests a second"]],
       changes: ["+ 20,000 MAU", "+ GET /invoices"],
       events: [
@@ -38,7 +38,7 @@ export const osTrafficStage: StageScene = {
       changes: ["~ 6,000 on a workday", "+ 240,000 requests a day"],
       events: [
         { type: "state", node: "users", detail: "6,000 on a workday" },
-        { type: "note", node: "users", text: "30% show up: 6,000", with: true },
+        { type: "note", node: "users", text: "6,000 × 40 = 240,000/day", with: true },
         // one short message: a longer label has no clear place to rest between the two tags in the 1440 still
         { type: "packet", path: ["users", "web"], label: "page load" },
       ],
@@ -49,7 +49,7 @@ export const osTrafficStage: StageScene = {
       text: "Business traffic bunches into working hours, so divide the 240,000 by 8 hours, 28,800 seconds, not by the full day’s 86,400. Requests flow at about 8.3 a second through the App server to the Database.",
       metrics: { requests: "8.3/s" },
       facts: [["Working hours", "8 h = 28,800 s"], ["Not the full day", "86,400 s"]],
-      changes: ["~ ÷ 28,800 working seconds", "+ About 8.3 requests a second"],
+      changes: ["~ 240,000 a day → about 8.3 a second", "+ Requests reach the Database"],
       events: [
         { type: "state", node: "web", light: "on", readout: "8.3 req/s" },
         { type: "state", node: "db", light: "on", with: true },
@@ -107,7 +107,7 @@ export const osTrafficStage: StageScene = {
       text: "A user count misses machines: in another example, 1,000 Sensors each report once a second, sending 1,000 writes a second, 400 times the users’ 2.5. Polling partners, bulk imports and midnight jobs do the same. Count the sources of load, not the customers.",
       focus: ["sensors", "web", "db"],
       frame: ["users", "sensors", "web", "db"],
-      metrics: { requests: { n: 1000, unit: "/s" }, writes: { n: 1000, unit: "/s" }, inflight: "—" },
+      metrics: { requests: "—", writes: { n: 1000, unit: "/s" }, inflight: "—" },
       facts: [["Sensor writes", "1,000 a second"], ["Users’ writes", "2.5 a second"], ["Ratio", "400×"]],
       changes: ["+ 1,000 sensors", "~ 1,000 writes a second", "~ 400× the users’ writes"],
       events: [
@@ -115,9 +115,10 @@ export const osTrafficStage: StageScene = {
         // leaves a phone's end-of-step camera framing a layout the parts aren't in.
         { type: "state", node: "web", light: "on", tone: "", readout: "" },
         { type: "state", node: "users", detail: "2.5 writes a second", with: true },
-        { type: "state", node: "db", light: "on", readout: "1,000 writes/s" },
-        { type: "note", node: "db", text: "400× the users’ writes", with: true },
+        // the sensors' traffic first, then the count it makes, as in step 4
         { type: "stream", every: 130, routes: [{ path: ["sensors", "web", "db"] }] },
+        { type: "state", node: "db", light: "on", readout: "1,000 writes/s", gap: 700 },
+        { type: "note", node: "db", text: "400× the users’ writes", with: true },
       ],
     },
   ],

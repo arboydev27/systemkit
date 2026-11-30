@@ -33,7 +33,7 @@ export const osMonolithStage: StageScene = {
   steps: [
     {
       title: "One deployable: modules call functions",
-      short: "Monolith",
+      short: "One deployable",
       text: "Users send POST /invoices/41/pay to the Monolith. Inside it, the Accounts, Invoices, Payments and PDF modules call each other as functions, and one Database transaction saves the result. There is one deployable to ship.",
       metrics: { deploys: 1, calls: 0 },
       facts: [["Modules", "Accounts, Invoices, Payments, PDF"], ["Between them", "function calls"]],
@@ -52,7 +52,7 @@ export const osMonolithStage: StageScene = {
     },
     {
       title: "Split it, and every hop can fail",
-      short: "Split",
+      short: "Four services",
       text: "The Monolith becomes four services, each with its own deploys, dashboards and versioned contract. The request needs all four, over 3 network calls. Each is 99.9% available, so with independent failures it succeeds about 99.6% of the time (0.999 to the 4th power).",
       frame: ["users", "s1", "s2", "s3", "s4"],
       metrics: { deploys: 4, calls: 3 },
@@ -70,7 +70,7 @@ export const osMonolithStage: StageScene = {
     },
     {
       title: "A timeout leaves work half done",
-      short: "Timeout",
+      short: "Half done",
       text: "Invoices service saves invoice 41, then its charge call to Payments service times out, and nobody knows whether the charge went through. One transaction has become steps that can half-finish.",
       focus: ["s2", "s3"],
       frame: ["users", "s1", "s2", "s3", "s4"],
@@ -86,7 +86,7 @@ export const osMonolithStage: StageScene = {
     },
     {
       title: "A modular monolith keeps one deploy",
-      short: "Modules",
+      short: "Modular monolith",
       text: "The four services fold back into one Monolith, boundaries kept inside: each module has a small interface and owns its tables, and a check in the build stops other modules querying them. It keeps one deploy and can still use a database transaction.",
       // Framed from the start, so a wide camera closes in as the Monolith rises rather than after the build check.
       frame: ["users", "mono", "db"],
@@ -106,7 +106,7 @@ export const osMonolithStage: StageScene = {
     },
     {
       title: "Name the pressure: PDFs crash it",
-      short: "Pressure",
+      short: "Named pressure",
       text: "At month end, PDF generation uses so much memory that the Monolith goes down and takes every feature with it. That is a named pressure, failure isolation; the other three are team coordination, deploy conflicts and independent scaling.",
       facts: [["Pressure", "failure isolation"], ["The others", "coordination, deploys, scaling"]],
       changes: ["+ Month-end PDFs", "− Monolith out of memory", "~ Every feature down"],
@@ -130,7 +130,7 @@ export const osMonolithStage: StageScene = {
       events: [
         { type: "state", node: "mono", down: false, light: "work", tone: "", readout: "", meter: null },
         { type: "show", nodes: ["pdf"] },
-        { type: "state", node: "pdf", light: "work", readout: "month-end PDFs" },
+        { type: "state", node: "pdf", light: "work", readout: "PDF jobs" },
         // With PDF workers beside it, a phone stands the Monolith left of centre: its notes stay short to clear the edge.
         { type: "note", node: "mono", text: "serving pages", tone: "work", with: true },
         {
@@ -152,7 +152,7 @@ export const osMonolithStage: StageScene = {
         { type: "hide", nodes: ["pdf"] },
         { type: "show", nodes: ["s4"], at: { s4: [1, 1.6] }, with: true },
         // No reply: on a phone the two stand side by side and a resting reply would sit on the request.
-        { type: "packet", path: ["mono", "s4"], label: "render PDFs" },
+        { type: "packet", path: ["mono", "s4"], label: "PDF jobs" },
         { type: "state", node: "s4", light: "work" },
         { type: "note", node: "mono", text: "pressure fell?", with: true },
       ],

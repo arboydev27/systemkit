@@ -17,13 +17,13 @@ export const osReversibleStage: StageScene = {
   intro: "Watch which changes to the B2B app stay cheap to undo, which three bind you, and when to start a fix.",
   metrics: [
     { id: "hard", label: "Hard to undo" },
-    { id: "lasts", label: "Headroom lasts" },
+    { id: "lasts", label: "Headroom" },
     { id: "start", label: "Start fix by" },
   ],
   nodes: [
     { id: "web", role: "web", label: "App server", detail: "the monolith", at: [1, 0] },
     { id: "db", role: "database", label: "Database", detail: "Postgres", at: [2, -1] },
-    { id: "cache", role: "cache", label: "Cache", detail: "add later", at: [1, 1.1] },
+    { id: "cache", role: "cache", label: "Cache", detail: "added later", at: [1, 1.1] },
     { id: "broker", role: "queue", label: "Message broker", detail: "swap later", at: [2, 1], opts: { items: 0 } },
     { id: "customer", role: "external", label: "Customer system", detail: "built on webhooks", at: [0, -1], appear: 2 },
     { id: "crm", role: "web", label: "CRM", detail: "also writes address", at: [0, 1], appear: 3 },
@@ -137,11 +137,11 @@ export const osReversibleStage: StageScene = {
     },
     {
       title: "2× headroom lasts about 7 months",
-      short: "Headroom",
+      short: "Headroom lasts",
       text: "A load test shows Database handles 2 times today’s peak, so its meter starts half full. Load grows 10% a month, and since 1.1 to the 7th power is about 1.95, the meter nearly tops out: the headroom lasts about 7 months.",
       focus: ["web", "db"],
       metrics: { lasts: "≈ 7 months" },
-      facts: [["Headroom", "2× today’s peak"], ["Growth", "10% a month"], ["1.1⁷", "≈ 1.95"]],
+      facts: [["Load test", "2× today’s peak"], ["Growth", "10% a month"], ["1.1⁷", "≈ 1.95"]],
       changes: ["~ Load 1× → 1.95× of today", "~ Headroom: about 7 months"],
       events: [
         { type: "state", node: "db", light: "on", readout: "month 0: 1× peak", meter: 0.5 },

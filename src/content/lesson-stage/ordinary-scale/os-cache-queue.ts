@@ -43,7 +43,7 @@ export const osCacheQueueStage: StageScene = {
     {
       title: "The invoice list takes 1.8 s",
       short: "Slow page",
-      text: "User opens the invoice list and Database scans the whole table for one customer’s rows, so the page takes 1.8 s.",
+      text: "In an illustrative case, User opens the invoice list and Database scans the whole table for one customer’s rows, so the page takes 1.8 s.",
       metrics: { page: "1.8 s" },
       facts: [["Query", "one customer’s invoices"], ["Plan", "whole-table scan"]],
       changes: ["+ GET /invoices", "~ Whole-table scan: 1.8 s"],
@@ -60,7 +60,7 @@ export const osCacheQueueStage: StageScene = {
     },
     {
       title: "Cheaper fixes first: 1.8 s to 40 ms",
-      short: "Index",
+      short: "Index first",
       text: "Cheaper fixes come first: fix the query (remove an N+1 pattern, say), add an index, then precompute heavy totals in a summary table. Database now reads by an index on (customer_id, created_at), so the page might take 40 ms, not 1.8 s.",
       metrics: { page: { n: 40, unit: " ms" } },
       facts: [["1. Fix the query", "no N+1"], ["2. Index", "(customer_id, created_at)"], ["3. Summary table", "precomputed totals"]],
@@ -79,7 +79,7 @@ export const osCacheQueueStage: StageScene = {
     },
     {
       title: "A cache must matter to total load",
-      short: "Cache",
+      short: "Cache math",
       text: "A cache brings stale data, invalidation and cold starts, and a key without the customer ID can leak data. Add one once measurements show reads that repeat, stay expensive after tuning, can be slightly old and matter to total database time. Cache’s 95% hits on 3% of database time save under 3%.",
       metrics: { saves: "under 3%" },
       facts: [["Hit rate", "95%"], ["Query’s share", "3% of DB time"], ["Saved", "under 3%"]],
@@ -146,7 +146,7 @@ export const osCacheQueueStage: StageScene = {
     },
     {
       title: "Move to a broker on evidence",
-      short: "Broker",
+      short: "Message broker",
       text: "When job queries rank among your costliest, row churn keeps Postgres vacuum busy, or several consumers need the same events, Message broker takes the jobs and Database runs no job queries. Brokers don’t give exactly-once processing, so keep every job safe to retry.",
       focus: ["web", "db", "broker", "w1", "w2"],
       metrics: { jobq: { n: 0, unit: "/s" } },
@@ -165,7 +165,7 @@ export const osCacheQueueStage: StageScene = {
             { path: ["broker", "w2"], w: 1, kind: "work" },
           ],
         },
-        { type: "note", node: "w1", text: "may run twice: retry-safe" },
+        { type: "note", node: "w1", text: "safe to run twice" },
       ],
     },
   ],

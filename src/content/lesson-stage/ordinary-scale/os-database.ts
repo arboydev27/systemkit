@@ -44,8 +44,8 @@ export const osDatabaseStage: StageScene = {
     },
     {
       title: "Benchmark a copy with your own mix",
-      short: "Benchmark",
-      text: "Production-sized data goes into a Test copy, and the Load test replays a realistic mix of reads and writes. It raises the rate until p95 latency, the time 95% of requests finish within, climbs sharply. Here the Test copy holds its latency target up to 4,000 queries a second.",
+      short: "Benchmark a copy",
+      text: "Production-sized data goes into a Test copy, and the Load test replays your mix of reads and writes, raising the rate until p95 latency (the time 95% of requests finish within) climbs sharply. The Test copy holds its latency target to 4,000 queries a second.",
       focus: ["load", "copy"],
       frame: ["users", "web", "db", "load", "copy"],
       metrics: { holds: { n: 4000, unit: "/s" } },
@@ -62,7 +62,7 @@ export const osDatabaseStage: StageScene = {
     },
     {
       title: "20 times your peak: no second database",
-      short: "Headroom",
+      short: "20× headroom",
       text: "As an illustrative example, not a general claim: the peak of 200 queries a second is a twentieth of the 4,000 the benchmark held. With 20 times headroom, throughput gives no case for a second database yet.",
       metrics: { headroom: { n: 20, unit: "×" } },
       facts: [["4,000 ÷ 200", "20×"]],
@@ -75,8 +75,8 @@ export const osDatabaseStage: StageScene = {
       ],
     },
     {
-      title: "One N+1 page spends the margin",
-      short: "N+1",
+      title: "One N+1 page can spend the margin",
+      short: "N+1 page",
       text: "One bad pattern can spend that margin. The invoice list fetches 100 rows, then the App server runs one extra query per row, an N+1 pattern: a single request for 100 rows becomes 101 queries.",
       facts: [["Rows on the page", "100"], ["Queries", "1 + 100 = 101"]],
       changes: ["+ Invoice list of 100 rows", "~ 1 request → 101 queries"],
@@ -115,7 +115,7 @@ export const osDatabaseStage: StageScene = {
             events: [
               { type: "packet", path: ["web", "db"], label: "new connection", kind: "hot", lost: true },
               { type: "state", node: "db", light: "hot", tone: "hot", readout: "connections full" },
-              { type: "note", node: "db", text: "idle app connections", tone: "hot", with: true },
+              { type: "note", node: "web", text: "idle app connections", tone: "hot", with: true },
             ],
           },
           {
