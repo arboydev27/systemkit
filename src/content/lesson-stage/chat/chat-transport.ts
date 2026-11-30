@@ -16,10 +16,10 @@ export const chatTransportStage: StageScene = {
   // laptop–Chat service link carries at most one message each way per step: the empty polls run as traffic, long
   // polling's next wait is a note, and SSE's plain-HTTP send is Ana's.
   nodes: [
-    { id: "benLaptop", role: "client", label: "Ben's laptop", detail: "browser app", at: [0, 0] },
+    { id: "benLaptop", role: "client", label: "Ben’s laptop", detail: "browser app", at: [0, 0] },
     { id: "chat", role: "web", label: "Chat service", detail: "HTTP API", at: [1, -0.9] },
     { id: "gw", role: "socket", label: "Gateway", detail: "WebSocket server", at: [1, 0.9], appear: 4, opts: { items: 0 } },
-    { id: "ana", role: "phone", label: "Ana's phone", detail: "sends over HTTP", at: [2, -0.9] },
+    { id: "ana", role: "phone", label: "Ana’s phone", detail: "sends over HTTP", at: [2, -0.9] },
   ],
   links: [
     { from: "benLaptop", to: "chat" },
@@ -71,7 +71,7 @@ export const chatTransportStage: StageScene = {
       facts: [["Held until", "event or timeout"], ["Example", "Telegram’s getUpdates"]],
       changes: ["+ GET held open", "+ “lunch?” answers it at once", "~ Laptop opens the next wait"],
       events: [
-        { type: "state", node: "benLaptop", label: "Ben's laptop", detail: "browser app", light: "on", opts: { many: false } },
+        { type: "state", node: "benLaptop", label: "Ben’s laptop", detail: "browser app", light: "on", opts: { many: false } },
         { type: "state", node: "chat", light: "on", tone: "", readout: "", with: true },
         { type: "packet", path: ["benLaptop", "chat"], label: "GET, wait" },
         { type: "note", node: "chat", text: "held: event or timeout" },

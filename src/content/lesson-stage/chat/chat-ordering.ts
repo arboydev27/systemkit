@@ -19,11 +19,11 @@ export const chatOrderingStage: StageScene = {
     { id: "cursor", label: "Phone cursor" },
   ],
   nodes: [
-    { id: "benLaptop", role: "client", label: "Ben's laptop", detail: "clock correct", at: [0, -0.9] },
-    { id: "ana", role: "phone", label: "Ana's phone", detail: "clock 3 s slow", at: [0, 0.9] },
+    { id: "benLaptop", role: "client", label: "Ben’s laptop", detail: "clock correct", at: [0, -0.9] },
+    { id: "ana", role: "phone", label: "Ana’s phone", detail: "clock 3 s slow", at: [0, 0.9] },
     { id: "seq", role: "idgen", label: "Sequencer", detail: "next position", at: [1, 0], appear: 1 },
     { id: "history", role: "database", label: "Message history", detail: "conversation + seq", at: [2, 0.8] },
-    { id: "benPhone", role: "phone", label: "Ben's phone", detail: "has 40, 41", at: [2, -0.8], appear: 2 },
+    { id: "benPhone", role: "phone", label: "Ben’s phone", detail: "has 40, 41", at: [2, -0.8], appear: 2 },
   ],
   links: [
     { from: "benLaptop", to: "history", unless: "seq" },
@@ -97,7 +97,7 @@ export const chatOrderingStage: StageScene = {
         { type: "record", log: "byTime", at: 3, tone: "" },
         { type: "read", log: "byPos", at: 43, to: "benPhone", label: "live: 43" },
         { type: "state", node: "benPhone", light: "on", detail: "has 40, 41, 43" },
-        { type: "cursor", log: "byPos", id: "benPhone", at: 41, label: "Ben's phone" },
+        { type: "cursor", log: "byPos", id: "benPhone", at: 41, label: "Ben’s phone" },
         { type: "note", node: "benPhone", text: "42 missing", with: true },
       ],
     },
@@ -142,6 +142,7 @@ export const chatOrderingStage: StageScene = {
       // on a phone, all five in view: the dimmed senders sit clear of the metric chips and the stage's top edge
       frame: ["benLaptop", "ana", "seq", "history", "benPhone"],
       facts: [["Snowflake", "no counter, gaps"], ["Also define", "joins, leaves, deletes"]],
+      changes: ["~ Snowflake IDs replace the counter", "~ Ben’s phone fetches by range", "~ Per-chat counter: a gap means missing"],
       events: [],
       control: {
         label: "IDs from",
@@ -167,7 +168,7 @@ export const chatOrderingStage: StageScene = {
               { type: "state", node: "seq", label: "Sequencer", detail: "next position", light: "on", tone: "" },
               { type: "state", node: "benPhone", detail: "has 40 to 43", with: true },
               { type: "state", node: "history", detail: "conversation + seq", with: true },
-              { type: "cursor", log: "byPos", id: "benPhone", at: 43, label: "Ben's phone", with: true },
+              { type: "cursor", log: "byPos", id: "benPhone", at: 43, label: "Ben’s phone", with: true },
               { type: "note", node: "benPhone", text: "gap means missing" },
             ],
           },

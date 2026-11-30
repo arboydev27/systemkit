@@ -24,8 +24,8 @@ export const chatConnectionsStage: StageScene = {
   // directory's detail, which a wide tag shows, and step 4's phone camera leaves Placement's row out.
   nodes: [
     { id: "placement", role: "web", label: "Placement", detail: "picks a gateway", at: [-0.2, 0] },
-    { id: "benPhone", role: "phone", label: "Ben's phone", detail: "cursor 41", at: [1, -1] },
-    { id: "benLaptop", role: "client", label: "Ben's laptop", detail: "second device", at: [1, 1], appear: 2 },
+    { id: "benPhone", role: "phone", label: "Ben’s phone", detail: "cursor 41", at: [1, -1] },
+    { id: "benLaptop", role: "client", label: "Ben’s laptop", detail: "second device", at: [1, 1], appear: 2 },
     { id: "gw1", role: "socket", label: "Gateway 1", detail: "holds sockets", at: [2, -1], opts: { items: 0 } },
     { id: "gw2", role: "socket", label: "Gateway 2", detail: "holds sockets", at: [2, 1], opts: { items: 0 } },
     { id: "routes", role: "cache", label: "Route directory", detail: "device → gateway", at: [3.4, -1] },

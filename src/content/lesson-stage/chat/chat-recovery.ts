@@ -31,8 +31,8 @@ export const chatRecoveryStage: StageScene = {
     { id: "jobs", role: "queue", label: "Delivery queue", detail: "retryable jobs", at: [1.3, 0], opts: { items: 0 } },
     { id: "worker2", role: "worker", label: "Worker 2", detail: "takes the retry", at: [2.4, -1], appear: 4 },
     { id: "worker", role: "worker", label: "Delivery worker", detail: "pushes to devices", at: [2.4, 1] },
-    { id: "benLaptop", role: "client", label: "Ben's laptop", detail: "online", at: [3.4, -1.2] },
-    { id: "benPhone", role: "phone", label: "Ben's phone", detail: "dedupes by ID", at: [3.4, 1], opts: { items: 0 } },
+    { id: "benLaptop", role: "client", label: "Ben’s laptop", detail: "online", at: [3.4, -1.2] },
+    { id: "benPhone", role: "phone", label: "Ben’s phone", detail: "dedupes by ID", at: [3.4, 1], opts: { items: 0 } },
   ],
   links: [
     { from: "history", to: "jobs" },

@@ -25,13 +25,13 @@ export const chatDeliveryStage: StageScene = {
   // No gateway or route directory is drawn: the worker's note and the laptop's detail carry them (plan, deviation 2).
   // The plan's last step is split in two: the three receipts, then the cost.
   nodes: [
-    { id: "ana", role: "phone", label: "Ana's phone", detail: "sender", at: [0, -1.1] },
-    { id: "benPhone", role: "phone", label: "Ben's phone", detail: "asleep", at: [0, 1.1], appear: 3 },
+    { id: "ana", role: "phone", label: "Ana’s phone", detail: "sender", at: [0, -1.1] },
+    { id: "benPhone", role: "phone", label: "Ben’s phone", detail: "asleep", at: [0, 1.1], appear: 3 },
     { id: "chat", role: "web", label: "Chat service", detail: "assigns IDs", at: [1, -1.1] },
     { id: "push", role: "sender", label: "Push provider", detail: "wakes phones", at: [1, 1.1], appear: 4 },
     { id: "history", role: "database", label: "Message history", detail: "durable, by position", at: [2, -1.1] },
     { id: "worker", role: "worker", label: "Delivery worker", detail: "checks live routes", at: [2, 1.1], appear: 3 },
-    { id: "benLaptop", role: "client", label: "Ben's laptop", detail: "on a gateway", at: [3, -1.1], appear: 3 },
+    { id: "benLaptop", role: "client", label: "Ben’s laptop", detail: "on a gateway", at: [3, -1.1], appear: 3 },
   ],
   links: [
     { from: "ana", to: "chat" },
