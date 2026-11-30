@@ -78,7 +78,7 @@ export const ptBackpressureStage: StageScene = {
     {
       title: "Size the bound from the wait",
       short: "Set a limit",
-      text: "A limit makes the overload visible. Size it from the wait you can accept: at 1,000 a second, a limit of 5,000 jobs means about 5 seconds of waiting at most. Now the Job queue is full, and 200 jobs a second don’t fit.",
+      text: "Instead, a limit makes the overload visible. Size it from the wait you can accept: at 1,000 a second, a limit of 5,000 jobs means about 5 seconds of waiting at most. Now the Job queue is full, and 200 jobs a second don’t fit.",
       facts: [["Workers finish", "1,000/s"], ["Limit", "5,000 jobs"], ["Longest wait", "about 5 s"]],
       metrics: { backlog: 5000, wait: { n: 5, unit: " s" } },
       changes: ["+ Limit: 5,000 jobs", "~ Longest wait about 5 s", "~ 200 jobs/s don’t fit"],
@@ -95,7 +95,7 @@ export const ptBackpressureStage: StageScene = {
     },
     {
       title: "Backpressure slows a producer that can",
-      short: "Backpressure",
+      short: "Slow the producer",
       text: "Backpressure is a signal telling producers to slow down. The Batch importer reads a file, so it can wait: it drops to 1,000 jobs a second and nothing is lost. Block the producer like this when it can wait and the data matters.",
       facts: [["Signal", "slow down"], ["Use when", "the producer can wait"]],
       metrics: { arrivals: { n: 1000, unit: "/s" } },
@@ -114,7 +114,7 @@ export const ptBackpressureStage: StageScene = {
     },
     {
       title: "Reject when a person is waiting",
-      short: "Reject",
+      short: "Reject new work",
       text: "API callers are people on HTTP, who can’t be slowed without holding their connections open until they give up. So the Job queue rejects the 200 a second that don’t fit with an explicit error, and each caller decides what to do next.",
       facts: [["Rejected", "200/s, explicit error"], ["Use when", "the caller can decide"]],
       metrics: { arrivals: { n: 1200, unit: "/s" } },
@@ -136,7 +136,7 @@ export const ptBackpressureStage: StageScene = {
     },
     {
       title: "Drop the oldest when fresh data replaces it",
-      short: "Drop oldest",
+      short: "Drop the oldest",
       text: "Phones send live locations, and fresh data replaces stale data. So at the limit the Job queue drops its oldest location to make room for the newest, 200 a second. The Workers spend their time on the newest positions.",
       facts: [["Dropped", "oldest, 200/s"], ["Use when", "fresh replaces stale"]],
       changes: ["− API callers", "+ Phones: live locations", "~ Oldest dropped, 200/s"],
@@ -157,7 +157,7 @@ export const ptBackpressureStage: StageScene = {
     {
       title: "Spill to disk: a larger queue, still filling",
       short: "Spill to disk",
-      text: "The Order service’s work must survive, so jobs past the limit spill to the Disk queue, 200 a second. Disk is a larger queue with its own limit and a backlog to repay. Watch the age of the oldest job, not only depth.",
+      text: "The Order service’s work must survive, so jobs past the limit spill to the Disk queue, 200 a second. Disk is a larger queue with its own limit and a backlog to repay. Depth still reads 5,000, so watch the oldest job’s age.",
       facts: [["Spilled", "200 jobs/s to disk"], ["Disk", "its own limit"], ["Watch", "oldest-job age"]],
       metrics: { backlog: "5,000 + disk", wait: "growing" },
       changes: ["− Phones", "+ Order service", "+ Disk queue: +200 jobs/s"],

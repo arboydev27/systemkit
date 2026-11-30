@@ -43,7 +43,7 @@ export const ptRetriesStage: StageScene = {
       short: "Normal load",
       text: "Clients send 800 requests a second through the Request queue to the API service, which can finish 1,000 a second. With capacity to spare, a retry after a brief failure helps: it soon succeeds.",
       metrics: { offered: { n: 800, unit: "/s" }, capacity: { n: 1000, unit: "/s" }, attempts: 1 },
-      changes: ["+ 800 requests a second", "~ API service at 800 of 1,000/s"],
+      changes: ["+ 800 requests/s","~ API service at 800 of 1,000/s"],
       events: [
         { type: "state", node: "clients", light: "on" },
         { type: "state", node: "queue", light: "on", with: true },
@@ -53,7 +53,7 @@ export const ptRetriesStage: StageScene = {
     },
     {
       title: "A slowdown makes requests time out",
-      short: "Slowdown",
+      short: "Requests time out",
       text: "A 30-second slowdown cuts the API service to 200 requests a second. Requests wait in the Request queue, and clients give up after 5 s. The timed-out requests are still queued.",
       facts: [["Slowdown", "200/s for 30 s"], ["Client timeout", "5 s"]],
       metrics: { capacity: { n: 200, unit: "/s", tone: "hot" } },
@@ -67,7 +67,7 @@ export const ptRetriesStage: StageScene = {
     },
     {
       title: "Each timeout comes back as retries",
-      short: "Retries",
+      short: "Retries pile on",
       text: "Clients retry each timed-out request up to 3 times, so one request can make 4 attempts and load can reach 3,200 a second. The retries add work just when the API service can’t finish what it has.",
       facts: [["Per request", "1 + 3 retries"], ["Worst case", "800 × 4 = 3,200/s"]],
       metrics: { offered: { n: 3200, unit: "/s", tone: "hot" }, attempts: { n: 4, tone: "hot" } },
@@ -106,7 +106,7 @@ export const ptRetriesStage: StageScene = {
     {
       title: "Backoff and jitter spread the retries",
       short: "Backoff, jitter",
-      text: "Exponential backoff doubles the wait, 100, 200, 400 ms, but clients failing together retry in waves. Jitter makes each wait random, between zero and the backoff, so retries spread out. Immediate retries come at once. None sets a bound: load can still reach 3,200 a second.",
+      text: "Exponential backoff doubles the wait, 100, 200, 400 ms, but clients failing together retry in waves. Jitter randomizes each wait, between zero and the backoff, so retries spread out. Immediate retries come at once. None sets a bound: load can still reach 3,200 a second.",
       changes: ["+ Backoff: 100, 200, 400 ms", "+ Jitter: a random wait", "~ Still up to 3,200/s"],
       events: [
         { type: "show", nodes: ["backoff"] },
@@ -163,7 +163,7 @@ export const ptRetriesStage: StageScene = {
     },
     {
       title: "Retries multiply across layers",
-      short: "Layers",
+      short: "Layers multiply",
       text: "In this example the client, API service and database driver each make 3 attempts, so one user action can become 27 database calls. Retry at one layer, and only for failures that can succeed: not a validation error, or a charge with no idempotency key.",
       focus: ["clients", "svc", "db"],
       frame: ["clients", "backoff", "queue", "svc", "db"],

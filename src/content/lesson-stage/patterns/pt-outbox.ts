@@ -21,7 +21,7 @@ export const ptOutboxStage: StageScene = {
   // sets `frame`: focus frames a phone, and the wide camera keeps every part in view.
   nodes: [
     { id: "svc", role: "web", label: "Order service", detail: "saves orders", at: [-0.2, 0] },
-    { id: "db", role: "database", label: "Database", detail: "orders + outbox", at: [1, -0.4] },
+    { id: "db", role: "database", label: "Database", detail: "orders", at: [1, -0.4] },
     { id: "relay", role: "worker", label: "Relay", detail: "publishes unsent", at: [1, 1.8], appear: 2 },
     { id: "broker", role: "broker", label: "Broker", detail: "orders topic", at: [2.6, 1.8], opts: { count: 3, items: 2 } },
     { id: "billing", role: "web", label: "Billing", detail: "charges orders", at: [3.6, 1.8] },
@@ -77,7 +77,7 @@ export const ptOutboxStage: StageScene = {
       events: [
         { type: "state", nodes: ["svc", "billing"], light: "idle", tone: "" },
         { type: "packet", path: ["svc", "db"], label: "order 812 + outbox row" },
-        { type: "state", node: "db", light: "work" },
+        { type: "state", node: "db", light: "work", detail: "orders + outbox" },
         { type: "append", log: "outbox", records: [{ text: "812 unsent", key: "812" }], with: true },
         { type: "note", node: "db", text: "one commit", tone: "work", with: true },
       ],
@@ -104,7 +104,7 @@ export const ptOutboxStage: StageScene = {
     },
     {
       title: "It publishes again, and Billing dedupes",
-      short: "Dedupe",
+      short: "Billing dedupes",
       text: "The Relay restarts, finds row 5041 still unsent and publishes it again. Billing has already seen event 5041 and skips it, so order 812 is charged once. The Relay marks 5041 sent. Delivery is at least once, and nothing committed is lost.",
       focus: ["db", "relay", "broker", "billing"],
       facts: [["Delivery", "at least once"], ["Billing", "dedupes by event ID"]],
@@ -152,8 +152,15 @@ export const ptOutboxStage: StageScene = {
       metrics: { unsent: { n: 1, tone: "hot" } },
       changes: ["+ 5042 for 813, still in its transaction", "+ 5043 for 814, published", "− 5042 commits late and is skipped"],
       events: [
-        { type: "append", log: "outbox", records: [{ text: "813 in txn", key: "813", tone: "quiet" }] },
-        { type: "append", log: "outbox", records: [{ text: "814 unsent", key: "814" }] },
+        // Both rows land in one append (5042 still in its transaction, 5043 committed), which keeps the step near six
+        // seconds. "814 sent" and the change line carry the publish of 5043: once the strip is three records wide, a
+        // phone routes the Relay's cable to the Broker round the strip and off the screen's right edge.
+        {
+          type: "append", log: "outbox", records: [
+            { text: "813 in txn", key: "813", tone: "quiet" },
+            { text: "814 unsent", key: "814" },
+          ],
+        },
         { type: "read", log: "outbox", at: 5043, to: "relay", label: "row 5043" },
         { type: "record", log: "outbox", at: 5043, text: "814 sent", tone: "quiet" },
         { type: "cursor", log: "outbox", id: "relay", at: "end", line: true, label: "max seen", with: true },

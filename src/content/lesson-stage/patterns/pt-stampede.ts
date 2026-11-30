@@ -60,7 +60,7 @@ export const ptStampedeStage: StageScene = {
     },
     {
       title: "1,000 readers miss at once",
-      short: "Stampede",
+      short: "Readers stampede",
       text: "Until the first rebuild finishes, every read misses: 5,000 a second for 0.2 s is about 1,000 readers, and all of them query the Database. Those queries slow it, so rebuilds take longer, more readers miss, and the spike feeds itself.",
       facts: [["Misses", "5,000/s × 0.2 s = 1,000"], ["Each miss", "queries the Database"]],
       metrics: { queries: { n: 1000, tone: "hot" }, wait: "for the DB" },
@@ -80,7 +80,7 @@ export const ptStampedeStage: StageScene = {
     },
     {
       title: "Single-flight: one rebuild per server",
-      short: "Single-flight",
+      short: "One per server",
       text: "Single-flight lets one caller rebuild a key while the others wait for that result. Go’s singleflight does this within a process, so each of the 50 App servers sends one rebuild: at most 50 queries, not 1,000.",
       facts: [["Per server", "1 rebuild"], ["50 servers", "at most 50 queries"]],
       metrics: { queries: { n: 50, unit: " max" }, wait: "for one rebuild" },
@@ -118,7 +118,7 @@ export const ptStampedeStage: StageScene = {
       focus: ["app", "cache", "db"],
       frame: ["readers", "app", "cache", "lock", "db"],
       facts: [["TTL", "300 s ± 10%"], ["Many keys", "expire over 270–330 s"], ["One hot key", "still one expiry"]],
-      changes: ["+ Jitter: TTL 300 s ± 10%", "~ Many keys expire over 270–330 s", "~ product:42 still expires at once"],
+      changes: ["+ Jitter: TTL 300 s ± 10%", "~ Many keys expire over 270–330 s", "~ product:42 still has one expiry"],
       events: [
         { type: "state", node: "lock", opts: { open: true }, readout: "" },
         // The range rides on the Cache’s detail, not a load pill, so only the note floats over the Cache.

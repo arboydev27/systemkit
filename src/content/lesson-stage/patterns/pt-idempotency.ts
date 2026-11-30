@@ -100,7 +100,7 @@ export const ptIdempotencyStage: StageScene = {
       text: "On restart the row still says in progress. Recovery asks the provider what happened, or repeats the call with the same key, as here: the Payment provider sees 7f3a and returns the first result, with no second charge. The 200 is saved on the row.",
       focus: ["api", "db", "provider"],
       metrics: { row: "200 saved" },
-      changes: ["~ Payments API back", "+ Provider dedupes 7f3a", "~ Key row: 200 saved"],
+      changes: ["~ Payments API back up","+ Provider dedupes 7f3a", "~ Key row: 200 saved"],
       events: [
         // replayed from the restart: the row is in progress from t 0, and the recovery call leaves half a beat after the
         // restart mark, so on a wide screen the span's label sits clear of the call's line

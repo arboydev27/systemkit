@@ -18,11 +18,11 @@ export const ptProtectStage: StageScene = {
   // with no link (nothing travels through it). The Circuit breaker arrives between the Page server and
   // Recommendations, which moves on a tier. For shedding, the caller's defences and Recommendations leave the view,
   // and the Load shedder takes the Page server's place in front of it.
-  // Phone rows: Visitors | Page server, Timeout | Circuit breaker | Recommendations (steps 3–4, the busiest), and
-  // Visitors | Load shedder | Page server in steps 5–6.
+  // Phone rows: Visitors | Page server, Timeout | Circuit breaker | Recommendations (step 3, the busiest; step 4 frames
+  // the same without Visitors), and Visitors | Load shedder | Page server in steps 5–6.
   nodes: [
     { id: "visitors", role: "crowd", label: "Visitors", detail: "page views", at: [0, 0] },
-    { id: "shedder", role: "gate", label: "Load shedder", detail: "rejects early", at: [1, 0], appear: 4, opts: { open: "half" } },
+    { id: "shedder", role: "gate", label: "Load shedder", detail: "in the page server", at: [1, 0], appear: 4, opts: { open: "half" } },
     { id: "page", role: "web", label: "Page server", detail: "200 threads", at: [1, 0] },
     { id: "timeout", role: "timer", label: "Timeout", detail: "1 s per recs call", at: [1, 1.4], appear: 1 },
     { id: "breaker", role: "breaker", label: "Circuit breaker", detail: "in the page server", at: [2, 0], appear: 2 },
@@ -60,7 +60,7 @@ export const ptProtectStage: StageScene = {
     {
       title: "A 1-second timeout caps the damage",
       short: "1 s timeout",
-      text: "A Timeout gives up on each Recommendations call after 1 s and frees its thread. At 100 calls a second that caps the threads held by this call at about 100, and the Page server stays up. Set timeouts from measured latency, and pass the remaining deadline downstream.",
+      text: "The Timeout gives up on each Recommendations call after 1 s and frees its thread. At 100 calls a second, that caps the threads held at about 100, and the Page server stays up. Set timeouts from measured latency, and pass the remaining deadline downstream.",
       facts: [["Held at most", "100/s × 1 s = 100"], ["Deadline", "passed downstream"]],
       metrics: { threads: { n: 100, unit: " of 200" }, pages: "served" },
       changes: ["+ Timeout: 1 s per recs call", "~ About 100 of 200 threads held", "~ Pages served again"],
@@ -111,7 +111,8 @@ export const ptProtectStage: StageScene = {
       short: "Half-open trials",
       text: "After a pause the Circuit breaker goes half-open and lets a few trial calls through. They succeed, so it closes, and pages carry recommendations again. Track failures per dependency or shard, so one failing shard doesn’t open the breaker for all.",
       focus: ["page", "breaker", "recs"],
-      frame: ["visitors", "page", "timeout", "breaker", "recs"],
+      // Visitors play no part here, so a phone frames three rows rather than four and its tags stay larger.
+      frame: ["page", "timeout", "breaker", "recs"],
       facts: [["Half-open", "a few trial calls"], ["Track failures", "per dependency or shard"]],
       metrics: { threads: "few", breaker: "closed", pages: "with recs" },
       changes: ["~ Breaker half-open", "+ Trial calls succeed", "~ Breaker closed: recs back"],
@@ -135,9 +136,10 @@ export const ptProtectStage: StageScene = {
     {
       title: "The server sheds what it can’t finish",
       short: "Load shedding",
-      text: "Load shedding is the server’s own defense. In a spike, the Load shedder lets in what the Page server’s 200 threads can finish and rejects the rest early with a fast 503, so accepted requests still finish within their deadline. It decides from in-flight count or queue delay.",
+      text: "Load shedding is the server’s own defense. The Load shedder lets in what the Page server’s 200 threads can finish and rejects the rest early with a fast 503, so accepted requests still finish within their deadline. It decides from in-flight count or queue delay.",
       facts: [["In flight", "at most 200"], ["Decide from", "in-flight or queue delay"]],
-      metrics: { threads: { n: 200, unit: " of 200" }, pages: "fast 503s" },
+      // A string, so the chip doesn’t repeat step 1’s outage value for a server that is busy but healthy.
+      metrics: { threads: "200 working", pages: "fast 503s" },
       changes: ["− Timeout, breaker, recs, out of view", "+ Load shedder", "~ 200 in flight, the rest get 503"],
       events: [
         { type: "hide", nodes: ["timeout", "breaker", "recs"] },
@@ -170,7 +172,7 @@ export const ptProtectStage: StageScene = {
             { path: ["shedder", "visitors"], w: 2, kind: "hot" },
           ],
         },
-        { type: "packet", path: ["visitors", "shedder"], label: "recommendations" },
+        { type: "packet", path: ["visitors", "shedder"], label: "recs" },
         { type: "packet", path: ["shedder", "visitors"], label: "503", kind: "hot" },
         { type: "note", node: "shedder", text: "recs shed first", with: true },
         { type: "packet", path: ["visitors", "shedder", "page"], label: "checkout", kind: "work" },
