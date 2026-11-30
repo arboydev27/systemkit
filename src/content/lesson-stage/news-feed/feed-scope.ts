@@ -156,7 +156,7 @@ export const feedScopeStage: StageScene = {
             events: [
               { type: "state", nodes: ["api", "author"], light: "hot", tone: "hot" },
               { type: "state", node: "author", detail: "waits about 8 min", with: true },
-              { type: "note", node: "api", text: "holds 201 ~8 min", tone: "hot", with: true },
+              { type: "note", node: "api", text: "201 after 8 min", tone: "hot", with: true },
             ],
           },
         ],

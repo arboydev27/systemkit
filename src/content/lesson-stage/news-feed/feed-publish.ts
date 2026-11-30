@@ -45,7 +45,7 @@ export const feedPublishStage: StageScene = {
   steps: [
     {
       title: "The API commits one canonical post",
-      short: "Commit",
+      short: "Canonical post",
       text: "The Author sends a post with idempotency key 7f3a, chosen by the client. The Post API checks auth, the rate limit, the audience and media readiness, then stores one canonical post, 4417, with a server ID and creation time, and answers 201.",
       facts: [["Key", "7f3a, from the client"], ["Post ID", "4417, from the server"]],
       metrics: { posts: 1 },
@@ -118,7 +118,7 @@ export const feedPublishStage: StageScene = {
     },
     {
       title: "The outbox row commits with the post",
-      short: "Outbox",
+      short: "Outbox row",
       text: "Replay post 4418 with an outbox: the post and an outbox row for its fanout commit in one transaction at 10:00:00. A Relay moves unsent rows to the Fanout queue, starting at row 90. The cost: a table to purge, a relay to run.",
       focus: ["api", "posts", "relay", "queue"],
       facts: [["Commit", "10:00:00"], ["Relay tools", "e.g. Debezium to Kafka"]],

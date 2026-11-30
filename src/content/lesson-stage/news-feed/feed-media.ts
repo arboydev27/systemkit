@@ -116,7 +116,7 @@ export const feedMediaStage: StageScene = {
     {
       title: "The page carries URLs; the CDN sends bytes",
       short: "Deliver bytes",
-      text: "A Reader opens the feed. The Feed service returns posts with media URLs, never the bytes, and the phone fetches v91 in 720p from the CDN, a set of caches near readers. Object storage keeps the durable original and variants.",
+      text: "A Reader opens the feed. The Feed service returns posts with media URLs, never the bytes, and the Reader fetches v91 in 720p from the CDN, a set of caches near readers. Object storage keeps the durable original and variants.",
       focus: ["reader", "feed", "cdn"],
       frame: ["reader", "feed", "posts", "storage", "cdn"],
       facts: [["Page", "posts + media URLs"], ["Bytes", "from the CDN"]],
@@ -137,7 +137,7 @@ export const feedMediaStage: StageScene = {
     {
       title: "Private media needs short-lived signed links",
       short: "Signed links",
-      text: "For private media, the Feed service checks who may see v91, then signs a CDN URL valid for 5 minutes, as CloudFront signed URLs do. The CDN serves v91 only with a valid signature. Every page needs fresh links, and a leaked link works until it expires.",
+      text: "For private media, the Feed service checks who may see v91, then signs a CDN URL for 5 minutes, as CloudFront signed URLs do. The CDN serves v91 only with a valid signature. Each page needs fresh links; a leaked one works until it expires.",
       focus: ["reader", "feed", "cdn"],
       frame: ["reader", "feed", "posts", "storage", "cdn"],
       facts: [["Signed for", "5 minutes"], ["Leaked link", "works until expiry"]],

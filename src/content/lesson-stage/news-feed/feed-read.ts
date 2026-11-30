@@ -7,7 +7,7 @@ export const feedReadStage: StageScene = {
   metrics: [
     { id: "cands", label: "Candidates" },
     { id: "onpage", label: "On the page" },
-    { id: "repeats", label: "Repeated posts" },
+    { id: "repeats", label: "Page 2 repeats" },
   ],
   // The read path along lane +1.05 (Reader → Feed service → Access check → Post cache), the sources it reads along
   // lane −1.05 (Inboxes, Author index, Post store). Lanes 2.1 apart rather than the plan's 2.4: on a phone the read
@@ -133,7 +133,7 @@ export const feedReadStage: StageScene = {
     {
       title: "A cursor asks for posts older than 4398",
       short: "Cursor paging",
-      text: "With the cursor, page two asks for posts older than post 4398 at 09:41:07, in Postgres (created_at, id) < ($1, $2). The 3 new posts don’t shift it, so nothing repeats. Visibility changes can still remove posts, and there’s no jumping to page 50.",
+      text: "Page two sends the cursor: posts older than post 4398 at 09:41:07, which Postgres can express as (created_at, id) < ($1, $2). The 3 new posts don’t shift it, so nothing repeats. Visibility changes can still remove posts, and there’s no jumping to page 50.",
       focus: ["reader", "inbox", "feed"],
       facts: [["Postgres", "(created_at, id) < ($1, $2)"], ["Gives up", "jumping to page 50"]],
       metrics: { repeats: 0 },

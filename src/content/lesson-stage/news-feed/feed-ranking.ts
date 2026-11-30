@@ -117,12 +117,12 @@ export const feedRankingStage: StageScene = {
     {
       title: "A snapshot keeps one order per session",
       short: "Session snapshot",
-      text: "The Feed service pins a session: it stores 500 ranked IDs in Feed sessions. Page two reads ranks 21–40 from that snapshot, not the Inboxes, so nothing repeats. At 8 bytes an ID, that is about 4 KB a session, 4 GB for a million.",
+      text: "The Feed service pins a session: it stores 500 ranked IDs in Feed sessions. Page two reads ranks 21–40 from that snapshot instead of rescoring, so nothing repeats. At 8 bytes an ID, that is about 4 KB a session, 4 GB for a million.",
       focus: ["reader", "feed", "sessions"],
       frame: ["reader", "sessions", "feed", "ranker", "check"],
       facts: [["Per session", "500 × 8 B = 4 KB"], ["1M sessions", "4 GB"]],
       metrics: { repeats: 0, memory: { n: 4, unit: " KB" } },
-      changes: ["+ Feed sessions", "+ 500 ranked IDs stored", "~ Page two: ranks 21–40"],
+      changes: ["− Inboxes", "+ Feed sessions", "+ 500 ranked IDs stored", "~ Page two: ranks 21–40"],
       events: [
         { type: "hide", nodes: ["inbox"] },
         { type: "state", nodes: ["ranker", "check"], light: "idle", with: true },

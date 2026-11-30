@@ -61,8 +61,9 @@ export const feedOperationsStage: StageScene = {
         { type: "state", nodes: ["feed", "reader", "monitor"], light: "on", with: true },
         {
           type: "stream", every: 260, with: true, routes: [
-            { path: ["api", "queue", "fanout", "inbox"], w: 1, kind: "work" },
-            { path: ["reader", "feed", "inbox"], w: 1 },
+            { path: ["api", "queue"], w: 1 },
+            { path: ["queue", "fanout", "inbox"], w: 1, kind: "work" },
+            { path: ["reader", "feed", "inbox"], w: 2 },
           ],
         },
         { type: "note", node: "monitor", text: "8 signals", gap: 600 },
@@ -87,7 +88,7 @@ export const feedOperationsStage: StageScene = {
         { type: "note", node: "api", text: "99.99% success", tone: "work", with: true },
         {
           type: "stream", every: 300, with: true, routes: [
-            { path: ["api", "queue"], w: 3, kind: "work" },
+            { path: ["api", "queue"], w: 3 },
             { path: ["queue", "fanout", "inbox"], w: 1, kind: "quiet" },
           ],
         },
@@ -101,7 +102,7 @@ export const feedOperationsStage: StageScene = {
     {
       title: "Poison events go to dead letters",
       short: "Dead letters",
-      text: "In normal running, with the queue caught up, workers retry failed writes, and keys of post and recipient make each repeat harmless. Post 4602 is a poison event: it fails on every attempt, so it moves to Dead letters, and post 4603 behind it still reaches the Inboxes.",
+      text: "With the queue caught up, workers retry failed writes, and keys of post and recipient make each repeat harmless. Post 4602 is a poison event: it fails on every attempt, so it moves to Dead letters, and post 4603 behind it still reaches the Inboxes.",
       focus: ["queue", "fanout", "dlq", "inbox"],
       facts: [["Retry key", "post + recipient"], ["Poison event", "post 4602"], ["Next in line", "post 4603 written"]],
       metrics: { age: "< 1 min" },
@@ -130,7 +131,7 @@ export const feedOperationsStage: StageScene = {
       text: "The Inboxes store is unavailable. Rather than an empty feed, the Feed service pulls recent posts from the Author index for a degraded first page, if capacity allows, and caps that pull so a broad outage doesn’t overload the post database.",
       focus: ["reader", "feed", "inbox", "index"],
       facts: [["Inbox store", "unavailable"], ["Fallback", "recent posts, capped"], ["Protects", "the post database"]],
-      changes: ["− Inboxes store", "+ Capped pull from the index", "~ Degraded first page"],
+      changes: ["− Dead letters", "− Inboxes store down", "+ Capped pull from the index", "~ Degraded first page"],
       events: [
         { type: "hide", nodes: ["dlq"] },
         { type: "show", nodes: ["index"], with: true },
@@ -154,7 +155,7 @@ export const feedOperationsStage: StageScene = {
       focus: ["queue", "fanout", "inbox"],
       facts: [["One post", "5M inbox entries"], ["At 20,000/s", "250 s"], ["Same partition", "waits over 4 min"]],
       metrics: { age: { n: 4, unit: "+ min", tone: "hot" } },
-      changes: ["+ Post to 5M followers", "+ Partition busy 250 s", "+ Partitions, caps, hotspot watch"],
+      changes: ["− Author index", "+ Post to 5M followers", "+ Partition busy 250 s", "+ Partitions, caps, hotspot watch"],
       events: [
         { type: "hide", nodes: ["index"] },
         { type: "state", node: "inbox", light: "on", tone: "", down: false, with: true },
@@ -172,7 +173,7 @@ export const feedOperationsStage: StageScene = {
     {
       title: "Probe the delay readers actually get",
       short: "Probe freshness",
-      text: "A test account posts every minute, and a test follower reports when each post appears: this one after 40 seconds, inside the 1-minute target. Sampled inboxes are also reconciled against canonical posts, catching lost fanout or duplicates at a small read cost. Revisit fanout thresholds from observed activity.",
+      text: "A test account posts every minute, and a test follower reports when each post appears: this one after 40 seconds, inside the 1-minute target. Reconciling sampled inboxes against canonical posts catches lost fanout or duplicates at a small read cost. Revisit fanout thresholds from observed activity.",
       facts: [["Test post", "every minute"], ["Seen after", "40 s, target 1 min"], ["Reconcile", "sampled inboxes"]],
       metrics: { age: "< 1 min", probe: { n: 40, unit: " s" } },
       changes: ["+ Test post every minute", "+ Seen after 40 s", "+ Sampled inboxes reconciled", "~ Fanout thresholds from activity"],

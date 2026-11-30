@@ -6,7 +6,7 @@ import type { StageScene } from "../../../lib/lesson-stage/types";
 // the work bounded; and a switch from push to pull leaves post 4520 in both sources, so the merge dedupes by post ID.
 export const feedFanoutStage: StageScene = {
   id: "feed-fanout",
-  intro: "Watch posts get pushed into inboxes and a large author’s posts get pulled instead, then watch a hybrid merge both at read time.",
+  intro: "Watch posts get pushed into inboxes and a large author’s posts get pulled instead, then see a hybrid merge both at read time.",
   metrics: [
     { id: "writes", label: "Large author push" },
     { id: "unread", label: "Unread" },

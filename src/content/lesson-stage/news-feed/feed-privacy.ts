@@ -121,7 +121,7 @@ export const feedPrivacyStage: StageScene = {
       frame: ["feed", "inbox", "check", "fanout", "graph", "posts"],
       facts: [["Post 5120", "deleted, tombstone kept"], ["Retry built on", "graph v7, now v8"]],
       metrics: { clock: "later" },
-      changes: ["+ Post store", "+ Tombstone for 5120", "− Stale retry skipped"],
+      changes: ["− Cleanup job", "+ Post store", "+ Tombstone for 5120", "− Stale retry skipped"],
       events: [
         { type: "hide", nodes: ["cleanup"] },
         { type: "show", nodes: ["posts"] },
@@ -162,7 +162,7 @@ export const feedPrivacyStage: StageScene = {
       focus: ["reader", "cdn", "posts"],
       frame: ["cdn", "reader", "feed", "check", "fanout", "graph", "posts"],
       facts: [["On a device", "out of reach"], ["CDN media", "purge in a window"], ["Delete", "retention + audit"]],
-      changes: ["+ CDN cache", "+ Revocation window for media", "+ Retention and audit policy"],
+      changes: ["− Inboxes", "+ CDN", "+ Revocation window for media", "+ Retention and audit policy"],
       events: [
         { type: "hide", nodes: ["inbox"] },
         { type: "show", nodes: ["cdn"] },
