@@ -4,8 +4,8 @@ import type { StageScene } from "../../../lib/lesson-stage/types";
 // for late orders in the EU has no key, so the store would scan every value, and a secondary index answers it at the cost
 // of storage and write work; an acknowledged put survives a crash; one machine with a standby is often enough; then
 // 2 billion keys × 1 KB = 2 TB outgrows a node that comfortably holds 1 TB, three copies make 6 TB on at least six nodes,
-// and a lost node leaves up to 1 TB to rebuild. The cluster takes the store's place at [1, 0]; the index stays beside it,
-// dimmed once the story moves on.
+// and a lost node leaves up to 1 TB to rebuild. The index is set aside once its step is done (step 4), so steps 4–8 play
+// on the request path alone; the cluster takes the store's place at [1, 0].
 export const kvContractStage: StageScene = {
   id: "kv-contract",
   intro: "Watch a store answer by key, refuse to look inside values, then outgrow one machine.",
@@ -22,7 +22,6 @@ export const kvContractStage: StageScene = {
     { from: "store", to: "index" },
     { from: "store", to: "standby" },
     { from: "client", to: "cluster" },
-    { from: "cluster", to: "index" },
   ],
   steps: [
     {
@@ -35,7 +34,7 @@ export const kvContractStage: StageScene = {
       events: [
         { type: "packet", path: ["client", "store"], label: "put(order:42, …)" },
         { type: "state", node: "store", light: "on" },
-        { type: "packet", path: ["store", "client"], label: "ok", kind: "response" },
+        { type: "note", node: "client", text: "ok: put acknowledged", tone: "work" },
         { type: "packet", path: ["client", "store"], label: "get(order:42)" },
         { type: "packet", path: ["store", "client"], label: "1 KB of bytes", kind: "response" },
         { type: "note", node: "store", text: "order:42 · opaque bytes" },
@@ -45,7 +44,7 @@ export const kvContractStage: StageScene = {
     {
       title: "The store can’t look inside values",
       short: "Opaque values",
-      text: "A team now asks for all late orders in the EU. The Key-value store has no key for that: region and lateness sit inside opaque values, so it would scan every value. If ad hoc queries are common, a relational database is the better start.",
+      text: "A team asks for all late orders in the EU. The Key-value store has no key for that: region and lateness sit inside opaque values, so it would scan every value. If ad hoc queries are common, a relational database is likely the better start.",
       focus: ["client", "store"],
       changes: ["+ Query: late orders in the EU", "~ No key to look up"],
       events: [
@@ -64,14 +63,13 @@ export const kvContractStage: StageScene = {
       changes: ["+ Secondary index", "~ Every put also updates it"],
       events: [
         { type: "show", nodes: ["index"] },
-        { type: "packet", path: ["store", "index"], label: "update on every put", kind: "work" },
-        { type: "state", node: "store", light: "work", with: true },
         { type: "state", node: "index", light: "on" },
         { type: "packet", path: ["client", "store", "index"], label: "late orders in EU?" },
         { type: "state", node: "index", opts: { mark: 4 } },
         { type: "packet", path: ["index", "store", "client"], label: "order IDs", kind: "response" },
         { type: "state", node: "index", light: "work" },
-        { type: "note", node: "index", text: "+ storage, + write work", with: true },
+        { type: "state", node: "store", light: "work", with: true },
+        { type: "note", node: "index", text: "updated on every put", tone: "work", with: true },
       ],
     },
     {
@@ -81,10 +79,10 @@ export const kvContractStage: StageScene = {
       focus: ["client", "store"],
       frame: ["client", "store"],
       facts: [["Durability", "an ok survives a crash"], ["Fresh reads", "get sees the latest ok"], ["Also agree", "sizes, volume, latency"]],
-      changes: ["~ Store crashes and restarts", "~ Acknowledged put survives"],
+      changes: ["− Secondary index (set aside)", "~ Store crashes and restarts", "~ Acknowledged put survives"],
       events: [
-        { type: "state", node: "index", light: "idle", opts: { mark: undefined } },
-        { type: "state", node: "store", light: "hot", tone: "hot", down: true, with: true },
+        { type: "hide", nodes: ["index"] },
+        { type: "state", node: "store", light: "hot", tone: "hot", down: true },
         { type: "pause", ms: 800 },
         { type: "state", node: "store", light: "on", tone: "", down: false },
         { type: "packet", path: ["client", "store"], label: "get(order:42)" },
@@ -96,9 +94,9 @@ export const kvContractStage: StageScene = {
     {
       title: "One machine is often enough",
       short: "One machine",
-      text: "A one-machine store is a useful first model, and for many products it is enough. A Standby copies every write and takes over if the store fails: a single Redis server with a standby carries plenty of cache and session traffic.",
+      text: "A one-machine store is a useful first model, and for many products it is enough. A Standby copies every write and takes over if the store fails: a single Redis server with a standby can carry plenty of cache and session traffic.",
       focus: ["client", "store", "standby"],
-      frame: ["client", "store", "index", "standby"],
+      frame: ["client", "store", "standby"],
       metrics: { copies: 2, nodes: { n: 1, unit: " + standby" } },
       changes: ["+ Standby", "~ One machine carries the traffic"],
       events: [
@@ -118,7 +116,7 @@ export const kvContractStage: StageScene = {
       short: "Outgrown",
       text: "Numbers turn the contract into decisions: 2 billion keys at 1 KB each is 2 TB before copies, twice the 1 TB one node comfortably holds. The Standby holds the same 2 TB, so a copy adds no room: the data set forces distribution.",
       focus: ["client", "store", "standby"],
-      frame: ["client", "store", "index", "standby"],
+      frame: ["client", "store", "standby"],
       facts: [["Data", "2 billion × 1 KB = 2 TB"], ["One node holds", "1 TB comfortably"]],
       metrics: { data: { n: 2, unit: " TB", tone: "hot" } },
       changes: ["~ 2 billion keys: 2 TB", "~ Twice one node’s 1 TB"],
@@ -139,7 +137,7 @@ export const kvContractStage: StageScene = {
       short: "Six nodes",
       text: "With three copies, the 2 TB becomes 6 TB stored. At 1 TB a node, that is at least six nodes for storage alone, so the Cluster spreads the data across six nodes, each key on three of them.",
       focus: ["client", "cluster"],
-      frame: ["client", "cluster", "index"],
+      frame: ["client", "cluster"],
       facts: [["Stored", "2 TB × 3 = 6 TB"], ["Per node", "1 TB"]],
       metrics: { data: { n: 2, unit: " TB" }, copies: 3, nodes: 6 },
       changes: ["+ Cluster of six nodes", "− One machine and its standby", "~ 3 copies: 6 TB stored"],
@@ -157,10 +155,10 @@ export const kvContractStage: StageScene = {
       short: "Rebuild",
       text: "A promise to survive machine failure forces recovery into the contract. When one of the six nodes fails, its slice is gone: up to 1 TB that must be rebuilt from the other copies before every key has three again.",
       focus: ["cluster"],
-      frame: ["client", "cluster", "index"],
+      frame: ["client", "cluster"],
       facts: [["Lost", "1 node · up to 1 TB"], ["Rebuilt from", "the other copies"]],
-      metrics: { nodes: { n: 5, unit: " of 6", tone: "hot" } },
-      changes: ["− One node", "+ Up to 1 TB to rebuild"],
+      metrics: { copies: "2 or 3", nodes: { n: 5, unit: " of 6", tone: "hot" } },
+      changes: ["− One node", "~ Some keys down to 2 copies", "+ Up to 1 TB to rebuild"],
       events: [
         { type: "state", node: "cluster", light: "hot", tone: "hot", readout: "rebuild 1 TB" },
         { type: "note", node: "cluster", text: "one node lost", tone: "hot", with: true },
