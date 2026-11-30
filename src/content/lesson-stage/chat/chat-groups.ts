@@ -22,11 +22,11 @@ export const chatGroupsStage: StageScene = {
   // Steps 4–6 focus the three parts the load runs through, so a phone frames them. The plan's last step is split in
   // two: push to the active few, then pull's own cost, with the control.
   nodes: [
-    { id: "ana", role: "phone", label: "Ana's phone", detail: "group member", at: [0, 0] },
+    { id: "ana", role: "phone", label: "Ana’s phone", detail: "group member", at: [0, 0] },
     { id: "chat", role: "web", label: "Chat service", detail: "checks membership", at: [1, 0] },
     { id: "history", role: "database", label: "Message history", detail: "1 canonical copy", at: [2, -0.6] },
     { id: "fanout", role: "fanout", label: "Group fanout", detail: "a ref per member", at: [3, 0.5], appear: 1, opts: { count: 3 } },
-    { id: "inboxBen", role: "mailbox", label: "Ben's inbox", detail: "refs to read", at: [4, -0.7], appear: 1, opts: { items: 0 } },
+    { id: "inboxBen", role: "mailbox", label: "Ben’s inbox", detail: "refs to read", at: [4, -0.7], appear: 1, opts: { items: 0 } },
     { id: "inboxRest", role: "mailbox", label: "248 more inboxes", detail: "rest of the group", at: [4, 0.7], appear: 1, opts: { items: 0 } },
     { id: "members", role: "crowd", label: "Channel members", detail: "100,000", at: [4.35, -0.6], appear: 3 },
   ],

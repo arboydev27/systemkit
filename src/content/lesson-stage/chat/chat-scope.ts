@@ -17,13 +17,13 @@ export const chatScopeStage: StageScene = {
   // spacing hold still (a change would redraw the cross-links mid-step). Sizing (steps 5–7) swaps the phones for the
   // crowd above Chat service and uses notes rather than load pills.
   nodes: [
-    { id: "ana", role: "phone", label: "Ana's phone", detail: "sender", at: [0, 1] },
+    { id: "ana", role: "phone", label: "Ana’s phone", detail: "sender", at: [0, 1] },
     { id: "users", role: "crowd", label: "30M daily users", detail: "10% online at peak", at: [0, 0], appear: 4 },
-    { id: "benPhone", role: "phone", label: "Ben's phone", detail: "offline", at: [0, -1] },
+    { id: "benPhone", role: "phone", label: "Ben’s phone", detail: "offline", at: [0, -1] },
     { id: "chat", role: "web", label: "Chat service", detail: "accepts sends", at: [1, 0] },
     { id: "history", role: "database", label: "Message history", detail: "durable, by position", at: [2, 1] },
     { id: "gw", role: "socket", label: "Gateway", detail: "holds sockets", at: [2, -1], opts: { items: 1 } },
-    { id: "benLaptop", role: "client", label: "Ben's laptop", detail: "online", at: [3, -1] },
+    { id: "benLaptop", role: "client", label: "Ben’s laptop", detail: "online", at: [3, -1] },
   ],
   links: [
     { from: "ana", to: "chat" },

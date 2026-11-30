@@ -9,7 +9,7 @@ export const chatPresenceStage: StageScene = {
   intro: "Watch Ben’s phone and laptop keep short leases alive, then see who should hear when his status changes.",
   metrics: [
     { id: "status", label: "Ben shows" },
-    { id: "leases", label: "Ben's leases" },
+    { id: "leases", label: "Ben’s leases" },
     { id: "renewals", label: "All renewals" },
   ],
   // Tiers: Ben's devices, the Presence service, the leases, and whoever is looking (Ana, then the channel). Phone rows:
@@ -28,12 +28,12 @@ export const chatPresenceStage: StageScene = {
   // The last step drops the channel: its control is about Ben's devices. Heartbeats are requests, so they stay ink in
   // every step, the load streams too; the leases' and the service's lights show the renewal work.
   nodes: [
-    { id: "benPhone", role: "phone", label: "Ben's phone", detail: "beats every 30 s", at: [0, -1] },
-    { id: "benLaptop", role: "client", label: "Ben's laptop", detail: "beats every 30 s", at: [0, 1] },
+    { id: "benPhone", role: "phone", label: "Ben’s phone", detail: "beats every 30 s", at: [0, -1] },
+    { id: "benLaptop", role: "client", label: "Ben’s laptop", detail: "beats every 30 s", at: [0, 1] },
     { id: "presence", role: "web", label: "Presence service", detail: "any lease = online", at: [1.1, 0] },
     { id: "phoneLease", role: "lease", label: "Phone lease", detail: "75 s, in memory", at: [2, 1], opts: { level: 0.6 } },
     { id: "laptopLease", role: "lease", label: "Laptop lease", detail: "75 s, in memory", at: [2, -1], opts: { level: 0.6 } },
-    { id: "ana", role: "phone", label: "Ana's phone", detail: "viewing Ben", at: [3.3, 0.6], appear: 4 },
+    { id: "ana", role: "phone", label: "Ana’s phone", detail: "viewing Ben", at: [3.3, 0.6], appear: 4 },
     { id: "members", role: "crowd", label: "Channel members", detail: "100,000", at: [3.3, 0.6], appear: 5 },
   ],
   links: [
