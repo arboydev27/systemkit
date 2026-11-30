@@ -8,8 +8,9 @@ import type { StageScene } from "../../../lib/lesson-stage/types";
 // safe to retry. Worker 2 sits low ([3.2, 2.3]) so the Database→Worker 2 cable runs straight, well clear of Worker 1's tag,
 // and a reduced-motion still keeps its four resting messages apart; the 20 and 0 job queries/s live in the metric only,
 // since a Database readout lands on the Database→Worker 1 cable on a wide screen and costs the phone its 10 px labels.
-// Cache at lane −1.4 keeps its tag off Database on a wide screen; tier 2.06 gives it a phone row of its own, so the lane
-// pitch doesn't widen for Database's readout and "cached query: 3% of time" stays inside a 390 px stage.
+// Cache at [2.06, −1.7]: on a wide screen its tag stays off Database and its cable plugs into its base, clear of the tag;
+// on a 375 px phone its "95% hits" note sits clear of Database's "3% of DB time" pill and the cable runs straight to it.
+// The page-time notes sit on App server, which on a phone floats them in the gap above it instead of adding a row.
 // Numbers and units in step titles and text are joined by a no-break space ( ), so "1.8 s" never breaks across lines.
 export const osCacheQueueStage: StageScene = {
   id: "os-cache-queue",
@@ -23,7 +24,7 @@ export const osCacheQueueStage: StageScene = {
     { id: "user", role: "client", label: "User", detail: "opens invoices", at: [0, 0] },
     { id: "web", role: "web", label: "App server", detail: "the monolith", at: [1, 0] },
     { id: "db", role: "database", label: "Database", detail: "Postgres", at: [2, 0] },
-    { id: "cache", role: "cache", label: "Cache", detail: "add on evidence", at: [2.06, -1.4], appear: 2 },
+    { id: "cache", role: "cache", label: "Cache", detail: "add on evidence", at: [2.06, -1.7], appear: 2 },
     { id: "w1", role: "worker", label: "Worker 1", detail: "claims job rows", at: [3.2, 0.2], appear: 4 },
     { id: "w2", role: "worker", label: "Worker 2", detail: "claims job rows", at: [3.2, 2.3], appear: 4 },
     { id: "broker", role: "queue", label: "Message broker", detail: "RabbitMQ or Kafka", at: [2.1, 1.3], appear: 5, opts: { items: 2 } },
@@ -54,7 +55,7 @@ export const osCacheQueueStage: StageScene = {
         { type: "pause", ms: 700 },
         { type: "packet", path: ["db", "web", "user"], label: "", kind: "response" },
         { type: "state", node: "web", light: "work" },
-        { type: "note", node: "user", text: "waited 1.8 s", with: true },
+        { type: "note", node: "web", text: "page took 1.8 s", with: true },
       ],
     },
     {
@@ -73,13 +74,13 @@ export const osCacheQueueStage: StageScene = {
         { type: "state", node: "db", light: "work", readout: "reads by an index" },
         { type: "packet", path: ["db", "web", "user"], label: "", kind: "response" },
         { type: "state", node: "web", light: "work" },
-        { type: "note", node: "user", text: "waited 40 ms", tone: "work", with: true },
+        { type: "note", node: "web", text: "page took 40 ms", tone: "work", with: true },
       ],
     },
     {
       title: "A cache must matter to total load",
       short: "Cache",
-      text: "A cache brings stale data, invalidation and cold starts, and a key without the customer ID can leak data. Add one once measurements show an expensive result read repeatedly, tuning fell short, slightly old data is fine, and those reads matter to total database time. Cache hits 95% on a query worth 3% of database time, saving under 3%.",
+      text: "A cache brings stale data, invalidation and cold starts, and a key without the customer ID can leak data. Add one once measurements show reads that repeat, stay expensive after tuning, can be slightly old and matter to total database time. Cache’s 95% hits on 3% of database time save under 3%.",
       metrics: { saves: "under 3%" },
       facts: [["Hit rate", "95%"], ["Query’s share", "3% of DB time"], ["Saved", "under 3%"]],
       changes: ["+ Cache", "~ 95% hits on one query", "~ Database time: under 3% less"],
@@ -87,11 +88,11 @@ export const osCacheQueueStage: StageScene = {
         { type: "show", nodes: ["cache"] },
         { type: "state", node: "db", light: "idle", readout: "", with: true },
         { type: "state", node: "cache", light: "work" },
-        { type: "state", node: "db", light: "on", readout: "cached query: 3% of time", with: true },
+        { type: "state", node: "db", light: "on", readout: "3% of DB time", with: true },
         {
           type: "stream", every: 220, routes: [
             { path: ["user", "web", "cache"], w: 1, kind: "work" },
-            { path: ["user", "web", "db"], w: 2 },
+            { path: ["user", "web", "db"], w: 5 },
           ],
         },
         { type: "note", node: "cache", text: "95% hits", tone: "work" },
@@ -113,7 +114,7 @@ export const osCacheQueueStage: StageScene = {
         { type: "packet", path: ["web", "db"], label: "paid + job 41" },
         { type: "state", node: "db", light: "work", detail: "invoices + job 41" },
         { type: "state", node: "web", light: "work", with: true },
-        { type: "note", node: "db", text: "both or neither", tone: "work", with: true },
+        { type: "note", node: "db", text: "paid + job: one commit", tone: "work", with: true },
       ],
     },
     {
