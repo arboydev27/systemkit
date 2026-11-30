@@ -173,7 +173,7 @@ export const feedOperationsStage: StageScene = {
     {
       title: "Probe the delay readers actually get",
       short: "Probe freshness",
-      text: "A test account posts every minute, and a test follower reports when each post appears: this one after 40 seconds, inside the 1-minute target. Reconciling sampled inboxes against canonical posts catches lost fanout or duplicates at a small read cost. Revisit fanout thresholds from observed activity.",
+      text: "A test account posts every minute, and a test follower reports when each appears: this one after 40 seconds, inside the 1-minute target. Reconciling sampled inboxes against canonical posts catches lost fanout or duplicates at a small read cost. Revisit fanout thresholds from observed activity.",
       facts: [["Test post", "every minute"], ["Seen after", "40 s, target 1 min"], ["Reconcile", "sampled inboxes"]],
       metrics: { age: "< 1 min", probe: { n: 40, unit: " s" } },
       changes: ["+ Test post every minute", "+ Seen after 40 s", "+ Sampled inboxes reconciled", "~ Fanout thresholds from activity"],
