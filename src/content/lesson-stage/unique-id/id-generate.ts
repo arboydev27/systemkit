@@ -107,8 +107,8 @@ export const idGenerateStage: StageScene = {
     },
     {
       title: "Two threads never share a pair",
-      short: "Threads",
-      text: "In millisecond 1,002, two App server threads ask at once. A lock, an atomic step or a single generator loop hands out one pair per call: one thread gets millisecond 1,002, sequence 7, the other sequence 8. Unguarded, both could read sequence 7.",
+      short: "Two threads",
+      text: "In millisecond 1,002, two App server threads ask at once. A lock, an atomic step or a single generator loop hands out one pair per call: one thread gets millisecond 1,002, sequence 7, the other sequence 8. Unguarded, both could take sequence 7.",
       facts: [["Thread 1", "1002·7"], ["Thread 2", "1002·8"], ["Guard", "lock, atomic step, loop"]],
       metrics: { ms: 1002, seq: 8, wait: { n: 0, unit: " ms" } },
       changes: ["+ Two threads in 1,002", "+ One pair per call", "+ IDs 1002·7 and 1002·8"],
@@ -116,21 +116,22 @@ export const idGenerateStage: StageScene = {
         { type: "state", node: "clock", light: "on", readout: "1,002", opts: { level: 0.23 } },
         { type: "state", node: "seq", light: "on", readout: "6", with: true },
         { type: "state", node: "worker", light: "on", with: true },
-        { type: "packet", path: ["app", "worker"], label: "thread 1 + thread 2" },
+        { type: "packet", path: ["app", "worker"], label: "2 threads" },
         // one pair at a time: the Sequence steps 7, then 8, and one reply carries both (two replies on one cable
-        // would stack under reduced motion and hide each other)
+        // would stack under reduced motion and hide each other). Short labels keep the resting pair clear of the
+        // Worker's drum on a wide screen; the App server's note carries the two IDs
         { type: "note", node: "worker", text: "lock: one pair per call" },
         { type: "state", node: "seq", light: "work", readout: "7", with: true },
         { type: "pause", ms: 450 },
         { type: "state", node: "seq", readout: "8" },
         { type: "state", node: "worker", light: "work" },
-        { type: "packet", path: ["worker", "app"], label: "1002·7, 1002·8", kind: "response", with: true },
+        { type: "packet", path: ["worker", "app"], label: "2 IDs", kind: "response", with: true },
         { type: "note", node: "app", text: "got 1002·7 and 1002·8", tone: "work" },
       ],
     },
     {
       title: "A restart waits past its last millisecond",
-      short: "Restart",
+      short: "Safe restart",
       text: "The Worker restarts within millisecond 1,002 under the same worker ID. Starting again at sequence 0 would repeat millisecond 1,002, sequence 0. So it waits past 1,002 and issues millisecond 1,003, sequence 0. Keeping the last-issued time, or leasing a new worker ID, also works.",
       facts: [["Risk", "1002·0 again"], ["Fix", "wait past 1,002"], ["Or", "a new worker ID"]],
       metrics: { ms: 1003, seq: 0, wait: "< 1 ms" },
@@ -155,10 +156,10 @@ export const idGenerateStage: StageScene = {
     },
     {
       title: "Quiet traffic leaves the low bits at 0",
-      short: "Sharding",
+      short: "Shard by hash",
       text: "At low traffic most IDs carry sequence 0, so their low bits barely vary. Pick ID mod 2: nearly every row lands on Shard 0. Pick hash(ID) mod 2: rows split about evenly between Shard 0 and Shard 1. Hash the ID first.",
       facts: [["Quiet traffic", "sequence mostly 0"], ["ID mod 2", "nearly all to Shard 0"], ["Fix", "hash the ID first"]],
-      metrics: { seq: "mostly 0" },
+      metrics: { seq: "mostly 0", wait: { n: 0, unit: " ms" } },
       changes: ["− Clock", "− Sequence", "+ Shard 0 and Shard 1", "+ A choice: ID mod 2 or hash"],
       events: [
         { type: "hide", nodes: ["clock", "seq"] },

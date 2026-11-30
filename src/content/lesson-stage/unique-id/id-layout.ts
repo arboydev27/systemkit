@@ -48,8 +48,8 @@ export const idLayoutStage: StageScene = {
     },
     {
       title: "41 bits count ms from your own epoch",
-      short: "Epoch",
-      text: "The Clock counts milliseconds since a custom epoch, a start date you choose in place of 1970. 41 bits span about 69.7 years: from 1970 they run out in 2039; from the start of 2024 they last until 2093. Record the epoch permanently, because decoding old IDs depends on it.",
+      short: "Custom epoch",
+      text: "The Clock counts milliseconds from a custom epoch, a start date chosen instead of 1970. 41 bits span about 69.7 years: from 1970 they run out in 2039, from the start of 2024 in 2093. Record the epoch permanently; decoding old IDs depends on it.",
       focus: ["clock"],
       frame: ["clock", "seq", "worker"],
       facts: [["From 1970", "runs out in 2039"], ["From 2024", "lasts until 2093"]],
@@ -78,8 +78,8 @@ export const idLayoutStage: StageScene = {
     },
     {
       title: "Shift each field into place",
-      short: "Compose",
-      text: "Millisecond 1,000 shifts into the high bits (1000 << 22), then data center 3 and machine 7 (3 << 17, 7 << 12), then sequence 5. OR them together: 4,194,725,893. The sign bit stays 0, so the Orders DB’s signed 64-bit key stores a positive number.",
+      short: "Shift into place",
+      text: "Millisecond 1,000 shifts into the high bits (1000 << 22), then data center 3 and machine 7 (3 << 17, 7 << 12), then sequence 5. OR them together: 4,194,725,893. The sign bit stays 0, so the Orders DB’s signed 64-bit key is positive.",
       facts: [["Fields", "1,000 · 3 · 7 · 5"], ["ID", "4,194,725,893"], ["Sign bit", "0: positive"]],
       changes: ["+ Orders DB", "+ ID 4,194,725,893", "~ Sign bit kept 0"],
       events: [
@@ -98,7 +98,7 @@ export const idLayoutStage: StageScene = {
     },
     {
       title: "Far more than 25,000 a second",
-      short: "Headroom",
+      short: "Rate to spare",
       text: "4,096 values per millisecond let one Worker issue up to 4,096,000 IDs a second, far more than a 25,000-per-second system needs. Real infrastructure may not deliver that figure anyway.",
       facts: [["One worker", "up to 4,096,000 IDs/s"], ["System needs", "25,000 IDs/s"]],
       metrics: { rate: { n: 4096000, unit: "/s" } },
@@ -114,7 +114,7 @@ export const idLayoutStage: StageScene = {
     {
       title: "Spend the budget another way",
       short: "Another budget",
-      text: "The widths are a budget: 41 · 12 gives 4,096 values per millisecond for about 69.7 years. Try 43 · 10: moving 2 bits from sequence to time leaves 1,024 per millisecond for about 279 years. Never change a layout silently if IDs from two schemes share a namespace.",
+      text: "Widths are a budget: 41 · 12 gives 4,096 per millisecond for about 69.7 years. Try 43 · 10: 2 bits move from sequence to time, leaving 1,024 per millisecond for about 279 years. Never change a layout silently if two schemes share a namespace.",
       facts: [["Twitter’s Snowflake", "41 · 10 · 12 bits"], ["Discord", "42-bit time from 2015"]],
       changes: ["+ A choice: 41 · 12 or 43 · 10", "~ 43 · 10: 1,024/ms, about 279 years"],
       events: [],

@@ -81,7 +81,7 @@ export const idClockStage: StageScene = {
     },
     {
       title: "Pause until the clock passes 105",
-      short: "Pause",
+      short: "Brief pause",
       text: "For a rollback this small, Worker A pauses briefly. The Clock reads 105, then 106; once it has passed 105, Worker A issues the ID at 106. The caller waits a moment, and no ID repeats.",
       metrics: { last: 106, reads: 106, a: "issuing" },
       facts: [["1 ms back", "pause briefly"], ["Next ID", "at T = 106"]],
@@ -98,8 +98,8 @@ export const idClockStage: StageScene = {
     {
       title: "A 20-second step: stop and alert",
       short: "Stop and alert",
-      text: "Replay it with a 20-second step back. A pause doesn’t suit this: every caller would stall for 20 seconds. Worker A stops issuing and alerts. Twitter’s Snowflake did the same, refusing until the clock passed its last issued time.",
-      metrics: { reads: { n: 20, unit: " s behind", tone: "hot" }, a: "stopped" },
+      text: "Replay it with a 20-second step back. A pause doesn’t suit this: every caller would stall for 20 seconds. Worker A stops issuing and alerts. Twitter’s Snowflake took this strict route, refusing until the clock passed its last issued time.",
+      metrics: { last: 105, reads: { n: 20, unit: " s behind", tone: "hot" }, a: "stopped" },
       facts: [["A pause", "stalls callers 20 s"], ["Instead", "stop and alert"], ["Or", "a fresh worker identity"]],
       changes: ["~ Clock 20 s behind", "~ Worker A stops issuing", "+ Alert"],
       events: [
@@ -129,7 +129,7 @@ export const idClockStage: StageScene = {
     {
       title: "Across regions, order is only rough",
       short: "Across regions",
-      text: "Worker A is in region 1, whose clocks run 40 ms ahead. R1 is created there at T = 200 and stamped 240; R2 is created in region 2 at T = 210 and stamped 210. By ID, R2 sorts first. For exact order, use a coordinated sequencer or an ordering protocol, and monitor clock skew.",
+      text: "Worker A’s region 1 runs 40 ms ahead: R1, created there at T = 200, is stamped 240; R2, created in region 2 at T = 210, is stamped 210 and sorts first. Exact order needs a coordinated sequencer or an ordering protocol; monitor skew.",
       metrics: { last: 240, reads: { n: 40, unit: " ms ahead" }, a: "issuing" },
       facts: [["Created", "R1, then R2 10 ms later"], ["Sorted by ID", "R2, then R1"], ["IDs are", "roughly time ordered"]],
       changes: ["~ Worker A in region 1, 40 ms ahead", "+ R1 stamped 240", "+ R2 stamped 210", "~ R2 sorts first"],

@@ -12,6 +12,9 @@ import type { StageScene } from "../../../lib/lesson-stage/types";
 // the long down-right cable they stack along. The Worker arrives at [1.2, −0.75]. Tier 1.2, a little past 1, lets
 // the App server’s pill clear the Ticket server’s tag; lanes ±0.75 keep a phone row of two at full size and the
 // Worker’s note on stage. “500/s, one DB” hides the index and brings the Ticket server back: step 1’s picture again.
+// The close reads one way: ink for a cost (“needs worker IDs”), blue for a fit (UUIDv7, the Ticket server). Under
+// “64-bit, ordered” the App server's detail reads “on many machines”, the contract's reason for a Worker; the other two
+// options set it back to “needs 500 IDs/s” (details show only on a wide screen).
 export const idOptionsStage: StageScene = {
   id: "id-options",
   intro: "Watch one App server get its IDs from a ticket server, then in leased blocks, then as UUIDs with no call at all.",
@@ -63,7 +66,7 @@ export const idOptionsStage: StageScene = {
     },
     {
       title: "The block rides out an allocator outage",
-      short: "Outage",
+      short: "Allocator down",
       text: "The Ticket server goes down, and the App server keeps issuing from its block. Ten seconds in it has spent 5,000 numbers, and the next is 15,001. A block of 10,000 rides out an outage of up to 20 seconds.",
       facts: [["Spent", "10,001–15,000"], ["Covers", "up to 20 s"]],
       changes: ["+ Ticket server down", "~ Next ID 15,001"],
@@ -97,7 +100,7 @@ export const idOptionsStage: StageScene = {
     },
     {
       title: "UUIDv4 needs no call but scatters inserts",
-      short: "UUIDv4",
+      short: "UUIDv4 scatters",
       text: "Now the App server makes 128-bit UUIDs itself, with no allocator call. UUIDv4 is random apart from 6 fixed bits, so collisions are negligible, but three inserts land on scattered pages of the Orders index. Random keys slow inserts into a large B-tree.",
       facts: [["Size", "128 bits"], ["Random", "all but 6 bits"], ["Inserts", "scattered pages"]],
       metrics: { calls: 0, size: "128 bits", gap: "—" },
@@ -117,7 +120,7 @@ export const idOptionsStage: StageScene = {
     },
     {
       title: "UUIDv7 inserts land at the end",
-      short: "UUIDv7",
+      short: "UUIDv7 lands last",
       text: "UUIDv7, standardized in RFC 9562, starts with a 48-bit Unix millisecond timestamp, then mostly random bits. It sorts roughly by creation time with no worker coordination, so all three inserts land on the Orders index’s last page. Postgres 18 can generate it natively.",
       facts: [["First 48 bits", "Unix ms timestamp"], ["Then", "mostly random"], ["Inserts", "the last page"]],
       changes: ["~ UUIDv4 → UUIDv7", "+ Inserts at the end"],
@@ -144,6 +147,7 @@ export const idOptionsStage: StageScene = {
             label: "64-bit, ordered",
             metrics: { calls: 0, size: "64 bits" },
             events: [
+              { type: "state", node: "app", detail: "on many machines" },
               { type: "packet", path: ["worker", "app"], label: "64-bit ID", kind: "response" },
               { type: "state", node: "worker", light: "work" },
               { type: "note", node: "worker", text: "needs worker IDs", with: true },
@@ -154,6 +158,7 @@ export const idOptionsStage: StageScene = {
             metrics: { calls: 0, size: "128 bits" },
             events: [
               { type: "hide", nodes: ["worker"] },
+              { type: "state", node: "app", detail: "needs 500 IDs/s", with: true },
               { type: "packet", path: ["app", "index"], label: "insert UUIDv7" },
               { type: "state", node: "index", light: "work" },
               { type: "note", node: "index", text: "UUIDv7: often easiest", tone: "work", with: true },
@@ -165,9 +170,10 @@ export const idOptionsStage: StageScene = {
             events: [
               { type: "hide", nodes: ["worker", "index"] },
               { type: "show", nodes: ["tickets"], with: true },
-              { type: "state", node: "tickets", light: "on" },
+              { type: "state", node: "app", detail: "needs 500 IDs/s", with: true },
+              { type: "state", node: "tickets", light: "work" },
               { type: "stream", every: 220, routes: [{ path: ["app", "tickets"] }, { path: ["tickets", "app"], kind: "response" }] },
-              { type: "note", node: "tickets", text: "enough at 500 IDs/s", gap: 900 },
+              { type: "note", node: "tickets", text: "enough at 500 IDs/s", tone: "work", gap: 900 },
             ],
           },
         ],

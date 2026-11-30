@@ -22,6 +22,8 @@ import type { StageScene } from "../../../lib/lesson-stage/types";
 // play step 5 zoomed out and re-fit when it settles. So step 4 puts “epoch 2025” on Worker A as a readout (Worker A
 // leaves in step 5, out of its frame) and says “rejected” in the ID table’s note, not in a readout. Step 4 sets no
 // frame: a phone frames its focus, Worker A over the ID table, at full size, and the wide screen still shows Monitoring.
+// Step 5 lists two changes, not three: the control already says “JSON number or string”, and the shorter panel shows
+// its buttons whole on a wide screen.
 export const idOperateStage: StageScene = {
   id: "id-operate",
   intro: "Watch a staging run break four workers on purpose while a unique index hunts for repeats, then follow one ID to a browser.",
@@ -126,7 +128,7 @@ export const idOperateStage: StageScene = {
       frame: ["table", "app", "browser"],
       facts: [["As a Number", "419430400000421900"], ["As a string", "419430400000421893"]],
       metrics: { rejected: 1 },
-      changes: ["− Monitoring and Worker A", "+ App server and Browser", "+ JSON number or string"],
+      changes: ["− Monitoring and Worker A", "+ App server and Browser"],
       events: [
         { type: "hide", nodes: ["mon", "a"] },
         { type: "show", nodes: ["app", "browser"], with: true },
