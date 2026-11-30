@@ -88,6 +88,8 @@ export const osMonolithStage: StageScene = {
       title: "A modular monolith keeps one deploy",
       short: "Modules",
       text: "The four services fold back into one Monolith, boundaries kept inside: each module has a small interface and owns its tables, and a check in the build stops other modules querying them. It keeps one deploy and can still use a database transaction.",
+      // Framed from the start, so a wide camera closes in as the Monolith rises rather than after the build check.
+      frame: ["users", "mono", "db"],
       metrics: { deploys: 1, calls: 0 },
       facts: [["Interface", "small"], ["Tables", "one owner each"], ["Enforced", "in the build"]],
       changes: ["− 4 services", "+ Module boundaries", "+ Build check"],
