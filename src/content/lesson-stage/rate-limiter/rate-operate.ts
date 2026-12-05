@@ -5,9 +5,9 @@ import type { StageScene } from "../../../lib/lesson-stage/types";
 // (x-ratelimit-limit 100, x-ratelimit-remaining 0). Then 5,000 Clients are rejected in the same second and each is told
 // 30 s: one Retry wait hourglass stands for all 5,000 identical waits. It runs out, all 5,000 come back together
 // (5,000/s) and most are rejected again: a retry storm. Replayed with jitter of up to 10 s, each waits 30–40 s and the
-// return spreads to about 500/s. Limiter metrics then counts allowed and rejected requests by rule, endpoint and client
+// return spreads to about 500/s. Monitoring then counts allowed and rejected requests by rule, endpoint and client
 // segment; after a new rule ships, load on the API service (checkout) falls while checkout rejects surge, so lower load
-// alone isn’t success. Last, a new rule runs in shadow mode: nothing is rejected and Limiter metrics logs what it would
+// alone isn’t success. Last, a new rule runs in shadow mode: nothing is rejected and Monitoring logs what it would
 // have rejected; that delays protection, so it doesn’t suit a rule written during an active attack.
 export const rateOperateStage: StageScene = {
   id: "rate-operate",
@@ -19,16 +19,17 @@ export const rateOperateStage: StageScene = {
   ],
   // One path, left to right: Clients, Rate limiter, API service. The Retry wait (an hourglass, no link: nothing travels
   // through it) stands in front of the Clients for the retry story, steps 2–4, as pt-retries’ Backoff does; it leaves
-  // when Limiter metrics arrives for the operators’ steps. Limiter metrics stands in front of the API service, so the
+  // when Monitoring arrives for the operators’ steps. Monitoring stands in front of the API service, so the
   // Rate limiter’s cable to it runs straight down the floor; in front of the Rate limiter (the plan’s place) the cable
   // left by the face the Clients’ cable uses and read as a branch from the Clients, and on a phone it looped over the
-  // row. Phone rows: Clients, Retry wait | Rate limiter | API service, Limiter metrics.
+  // row. Phone rows: Clients, Retry wait | Rate limiter | API service, Monitoring. The monitor is labelled Monitoring,
+  // as in every chapter; its detail says what it counts here.
   nodes: [
     { id: "clients", role: "crowd", label: "Clients", detail: "5,000 callers", at: [0, 0] },
     { id: "wait", role: "timer", label: "Retry wait", detail: "30 s for all 5,000", at: [0, 1.65], appear: 1 },
     { id: "limiter", role: "limiter", label: "Rate limiter", detail: "100 per minute", at: [1, 0] },
     { id: "api", role: "web", label: "API service", detail: "checkout", at: [2, 0] },
-    { id: "metrics", role: "monitor", label: "Limiter metrics", detail: "rejects by rule", at: [2, 1.65], appear: 4 },
+    { id: "metrics", role: "monitor", label: "Monitoring", detail: "rejects by rule", at: [2, 1.65], appear: 4 },
   ],
   links: [
     { from: "clients", to: "limiter" },
@@ -116,15 +117,15 @@ export const rateOperateStage: StageScene = {
     {
       title: "Count whom the rule blocks",
       short: "Count decisions",
-      text: "Limiter metrics counts every decision, allowed and rejected, by rule, endpoint and client segment. It also measures decision latency, counter-store errors and load on the API service, so operators see both what the rule protects and whom it blocks.",
+      text: "Monitoring counts every decision, allowed and rejected, by rule, endpoint and client segment. It also measures decision latency, counter-store errors and load on the API service, so operators see both what the rule protects and whom it blocks.",
       facts: [["Count by", "rule, endpoint, segment"], ["Also measure", "latency, store errors"], ["Downstream", "API service load"]],
       metrics: { rejected: "by rule", returning: "—", wait: "—" },
-      changes: ["− Retry wait", "+ Limiter metrics", "+ Rejects counted by rule"],
+      changes: ["− Retry wait", "+ Monitoring", "+ Rejects counted by rule"],
       events: [
         { type: "hide", nodes: ["wait"] },
         { type: "show", nodes: ["metrics"], with: true },
-        // The decision Limiter metrics counts. The pill also spaces a phone’s rows: without one on the Rate limiter,
-        // its cable to Limiter metrics looped up over the bottom row.
+        // The decision Monitoring counts. The pill also spaces a phone’s rows: without one on the Rate limiter,
+        // its cable to Monitoring looped up over the bottom row.
         { type: "state", node: "limiter", readout: "allow or 429", with: true },
         { type: "state", node: "metrics", light: "on" },
         { type: "state", node: "api", light: "work", with: true },
@@ -141,7 +142,7 @@ export const rateOperateStage: StageScene = {
     {
       title: "Lower load alone isn’t success",
       short: "False blocks",
-      text: "A new rule ships. API service load falls, but Limiter metrics shows checkout rejects surging: real buyers may be blocked. A high reject rate can mean too strict a rule, an attack, or a key grouping unrelated users: watch false blocks, not just load.",
+      text: "A new rule ships. API service load falls, but Monitoring shows checkout rejects surging: real buyers may be blocked. A high reject rate can mean too strict a rule, an attack, or a key grouping unrelated users: watch false blocks, not just load.",
       facts: [["Protection", "API service load down"], ["False blocks", "checkout rejects up"], ["High rejects", "strict, attack or key"]],
       metrics: { rejected: "high" },
       changes: ["~ New rule ships", "~ API service load down", "+ Checkout rejects up"],
@@ -164,7 +165,7 @@ export const rateOperateStage: StageScene = {
     {
       title: "Try a new rule in shadow mode",
       short: "Shadow mode",
-      text: "A new rule can start in shadow mode: the Rate limiter lets every request through, and Limiter metrics logs what the rule would have rejected. Shadow mode delays protection, so it doesn’t suit a rule written during an active attack.",
+      text: "A new rule can start in shadow mode: the Rate limiter lets every request through, and Monitoring logs what the rule would have rejected. Shadow mode delays protection, so it doesn’t suit a rule written during an active attack.",
       facts: [["Shadow mode", "logs, rejects nothing"], ["Not for", "a rule during an attack"], ["Load-test", "boundary bursts, concurrency"]],
       metrics: { rejected: 0, returning: { n: 0, unit: "/s" }, wait: "none" },
       changes: ["~ New rule in shadow mode", "~ Nothing rejected", "+ Would-be rejects logged"],
