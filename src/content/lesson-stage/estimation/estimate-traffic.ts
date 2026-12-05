@@ -22,8 +22,8 @@ export const estimateTrafficStage: CalcScene = {
     { id: "average", op: "÷", label: "86,400 seconds", value: (v) => v.daily / 86_400, unit: "/s average" },
     { id: "peak", op: "×", label: "Peak multiplier", input: "multiplier", value: (v) => v.average * v.multiplier, unit: "/s peak" },
     { id: "hour", op: "≈", label: "Busiest hour check", input: "share", value: (v) => (v.daily * v.share) / 3_600, unit: "/s that hour", aside: true },
-    { id: "plan", op: "×", label: "Headroom", input: "headroom", value: (v) => v.peak * v.headroom, unit: "/s to plan for" },
-    { id: "spike", op: "!", label: "A sale’s first minute", input: "burst", value: (v) => v.burst / 60, unit: "/s that minute", aside: true },
+    { id: "plan", op: "×", label: "Headroom", input: "headroom", value: (v) => v.peak * v.headroom, unit: "/s to plan for", tone: "work" },
+    { id: "spike", op: "!", label: "A sale’s first minute", input: "burst", value: (v) => v.burst / 60, unit: "/s that minute", aside: true, tone: (v) => (v.spike > v.plan ? "hot" : undefined) },
   ],
   chart: { kind: "day", average: "average", peak: "peak", capacity: "plan", hour: "hour", burst: "spike", burstAt: 10 },
   steps: [

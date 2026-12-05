@@ -77,17 +77,48 @@ export type CalcRow = {
   unit: string;
   /** A row that checks another rather than continuing the chain. */
   aside?: boolean;
+  /** How its number reads; a count by default. */
+  format?: CalcInput["format"];
+  /** Blue for the answer the working arrives at, orange for trouble; may depend on the numbers. */
+  tone?: Tone | ((v: Record<string, number>) => Tone | undefined);
 };
+type Tone = "work" | "hot";
 export type CalcStep = MethodStep & { focus: string[] };
 /** A day of traffic drawn from the working: rows for the average, the peak, the capacity and a burst. */
 export type DayChart = { kind: "day"; average: string; peak: string; capacity: string; hour?: string; burst?: string; burstAt?: number };
+/** Horizontal bars from rows (in one unit), optionally stacked into one bar against a limit such as a target. */
+export type BarsChart = {
+  kind: "bars";
+  unit: string;
+  scale?: "linear" | "log";
+  stacked?: boolean;
+  bars: { row: string; label: string; per?: number; tone?: Tone }[];
+  limit?: { row: string; label: string };
+};
+/** A fleet of instances, each filled to its utilization, with a target line; one fails, spares join. */
+export type FleetChart = {
+  kind: "fleet";
+  /** Rows: instances for the peak, instances with spares, the peak load, one instance's tested rate, and the row whose step fails one. */
+  count: string; spares: string; load: string; tested: string; fail: string;
+  /** The utilization target, an input. */
+  target: string;
+};
+export type CalcChart = DayChart | BarsChart | FleetChart;
+
+/** The rows a chart reads, for the checks. */
+export function chartRows(chart: CalcChart): string[] {
+  if (chart.kind === "day") return [chart.average, chart.peak, chart.capacity, chart.hour, chart.burst].filter((r): r is string => !!r);
+  if (chart.kind === "bars") return [...chart.bars.map((b) => b.row), ...(chart.limit ? [chart.limit.row] : [])];
+  return [chart.count, chart.spares, chart.load, chart.tested, chart.fail, chart.target];
+}
+
 export type CalcScene = {
   id: string;
   kind: "calc";
   intro: string;
   inputs: CalcInput[];
   rows: CalcRow[];
-  chart: DayChart;
+  chart: CalcChart;
   steps: CalcStep[];
 };
 
@@ -149,7 +180,7 @@ export function dayCurve(peak: number, centre = 19.5, samples = 96): number[] {
 
 /** A number as people say it in an estimate: 8,640,000 · 100 · 1.5 · 20%. */
 export function formatCalc(n: number, format: CalcInput["format"] = "count", short = false): string {
-  if (format === "percent") return `${Math.round(n * 100)}%`;
+  if (format === "percent") return `${+(n * 100).toFixed(2)}%`;
   if (format === "times") return `${n % 1 ? n.toFixed(1) : n}×`;
   if (!Number.isFinite(n)) return "—";
   // an input's own value, beside its label: 1M, 250k
@@ -158,7 +189,7 @@ export function formatCalc(n: number, format: CalcInput["format"] = "count", sho
   if (Math.abs(n) >= 1e9) return `${+(n / 1e9).toFixed(n >= 1e10 ? 0 : 1)}B`;
   if (Math.abs(n) >= 1e7) return `${+(n / 1e6).toFixed(n >= 1e8 ? 0 : 1)}M`;
   if (Math.abs(n) >= 100) return Math.round(n).toLocaleString("en-US");
-  if (Math.abs(n) >= 10) return n.toFixed(0);
+  if (Math.abs(n) >= 10) return Math.abs(n - Math.round(n)) < 0.05 ? String(Math.round(n)) : n.toFixed(1);
   return n % 1 ? n.toFixed(1) : String(n);
 }
 
@@ -219,10 +250,7 @@ export function validateMethodScene(scene: MethodScene): string[] {
     }
     const values = calcValues(scene, defaultInputs(scene));
     for (const r of scene.rows) if (!Number.isFinite(values[r.id])) where(`row "${r.id}" isn't a number with the default inputs`);
-    for (const k of ["average", "peak", "capacity", "hour", "burst"] as const) {
-      const id = scene.chart[k];
-      if (id && !rows.has(id)) where(`chart ${k} names unknown row "${id}"`);
-    }
+    for (const id of chartRows(scene.chart)) if (!rows.has(id) && !ids.has(id)) where(`chart names unknown row "${id}"`);
     scene.steps.forEach((s, i) => { for (const f of s.focus) if (!rows.has(f)) where(`step ${i + 1} focuses unknown row "${f}"`); });
   }
   return problems;

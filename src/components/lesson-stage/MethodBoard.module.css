@@ -99,6 +99,25 @@ button.option:active { transform: scale(.985); }
 .tag { fill: var(--surface); stroke: var(--line-strong); }
 .tag[data-tone="work"] { stroke: var(--work); }
 .tag[data-tone="hot"] { stroke: var(--hot); }
+.track { fill: var(--line); }
+.seg { fill: var(--ink); transition: width .5s var(--fluid), x .5s var(--fluid); }
+.seg[data-shade="1"] { fill: var(--ink-soft); fill-opacity: .62; }
+.seg[data-shade="2"] { fill: var(--ink); fill-opacity: .32; }
+.seg[data-tone="work"] { fill: var(--work); fill-opacity: 1; }
+.seg[data-tone="hot"] { fill: var(--hot); fill-opacity: 1; }
+.overflow { fill: var(--hot); fill-opacity: .55; }
+.limitLine { stroke: var(--work); stroke-width: 1.6; stroke-dasharray: 5 4; }
+.segLabel, .barLabel { fill: var(--ink-soft); font-size: 11px; font-weight: 650; }
+.segValue { fill: var(--ink); font-weight: 780; font-variant-numeric: tabular-nums; }
+.barValue { fill: var(--ink); font-size: 11.5px; font-weight: 760; font-variant-numeric: tabular-nums; }
+.chartNote { fill: var(--muted); font-size: 10.5px; font-weight: 700; }
+.axisText { fill: var(--muted); font-size: 10px; font-weight: 650; }
+.instance .box { fill: var(--surface); stroke: var(--line-strong); }
+.instance .fill { fill: var(--ink); fill-opacity: .78; transition: y .5s var(--fluid), height .5s var(--fluid), fill .3s; }
+.instance .fill[data-tone="hot"] { fill: var(--hot); fill-opacity: .9; }
+.instance[data-spare] .box { stroke-dasharray: 4 3; }
+.instance[data-down] .box { fill: transparent; stroke-dasharray: 3 3; }
+.downMark { fill: none; stroke: var(--hot); stroke-width: 2.4; stroke-linecap: round; }
 .tagText { fill: var(--ink); font-size: 11px; font-weight: 750; font-variant-numeric: tabular-nums; }
 
 .ledger { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-height: 0; overflow: auto; scrollbar-width: none; }
@@ -181,7 +200,7 @@ button.rowHead:focus-visible { outline: 2px solid var(--accent); outline-offset:
 
 @media (prefers-reduced-motion: reduce) {
   .ask, .option, .card, .card[data-new] { animation: none; }
-  .optionMore, .slide, .mark, .row { transition: none; }
+  .optionMore, .slide, .mark, .row, .seg, .instance .fill { transition: none; }
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   .move, .chart { background: var(--surface); backdrop-filter: none; -webkit-backdrop-filter: none; }
