@@ -217,7 +217,7 @@ export const rateDistributedStage: StageScene = {
     },
     {
       title: "A failover can forget recent counts",
-      short: "Failover",
+      short: "Replica failover",
       text: "Back to one shared store, at 100 of 100. Redis replicates asynchronously, so the Virginia replica last heard a count of 70. When the Virginia store fails, the replica takes over at 70 and hands the caller 30 more: 130 admitted in the minute.",
       facts: [["Virginia store", "100 counted"], ["Its replica", "had 70"], ["After failover", "30 more pass"]],
       metrics: { admitted: { n: 130, unit: " of 100", tone: "hot" }, over: { n: 30, tone: "hot" }, check: "tens of ms" },
@@ -248,10 +248,10 @@ export const rateDistributedStage: StageScene = {
     },
     {
       title: "Pick exact or fast, on purpose",
-      short: "Tradeoff",
+      short: "Exact or fast",
       text: "Estimate requests per second, state size and acceptable overshoot before choosing. One shared store counts exactly, 100 admitted, but checks from Frankfurt take tens of milliseconds. Per region answers locally and overshoots by 100, which may be accurate enough when most callers use one region.",
       facts: [["Store can’t keep up", "partition by a stable key"], ["Redis Cluster", "hash slots"], ["Strict global cap", "a coordinated path"]],
-      changes: ["~ Choose: exact or fast", "~ Overshoot decided up front"],
+      changes: ["− Virginia replica", "~ Choose: exact or fast", "~ Overshoot decided up front"],
       events: [
         { type: "hide", nodes: ["replica"] },
         { type: "show", nodes: ["store"], with: true },

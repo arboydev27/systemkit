@@ -37,7 +37,7 @@ export const rateScopeStage: StageScene = {
   steps: [
     {
       title: "A limit starts with a reason",
-      short: "Reason",
+      short: "Reason first",
       text: "With no limit, the Guessing bot tries one account’s password as fast as the Login service answers. Throttling refuses or delays requests beyond an agreed allowance. Start with its reason: protect an expensive endpoint, contain abuse, or share capacity fairly. Here the reason is abuse.",
       facts: [["Throttling", "refuse or delay the excess"], ["Reason here", "contain abuse"]],
       metrics: { throttled: "none" },
@@ -141,7 +141,7 @@ export const rateScopeStage: StageScene = {
     },
     {
       title: "Decide what an excess request gets",
-      short: "Response",
+      short: "Excess response",
       text: "An excess request can be rejected, delayed or queued. This synchronous login returns HTTP 429 with a retry signal, telling the locked user when to retry. Before choosing an algorithm, decide how strict the quota is, whether bursts help, and what a store outage does.",
       // No focus: on a 375 phone an unfocused Login service by the playback bar fades, and the fade outlasted this
       // step into step 6 (the camera doesn’t move between them). The 429 is the only thing moving.
@@ -158,7 +158,7 @@ export const rateScopeStage: StageScene = {
     },
     {
       title: "Every limit costs a lookup",
-      short: "Cost",
+      short: "Lookup cost",
       text: "Every login now pays a counter lookup before the Login service sees it, and the rules block some real users, like the person with typos. For internal batch work you control, a queue with a fixed number of workers is often simpler.",
       facts: [["Every request", "a counter lookup"], ["Internal batch", "a queue, fixed workers"]],
       metrics: { throttled: "real users" },

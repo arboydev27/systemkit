@@ -55,7 +55,7 @@ export const rateOperateStage: StageScene = {
     {
       title: "5,000 clients get the same 30 s",
       short: "Same wait",
-      text: "A retry storm is easy to cause. 5,000 Clients are rejected in the same second, and every one is told Retry-After: 30. They back off, as they should, but their waits are identical: one Retry wait stands for all 5,000, and it ends for all of them at once.",
+      text: "A retry storm is easy to cause. 5,000 Clients are rejected in the same second, and every one is told Retry-After: 30. They back off, but their waits are identical: one Retry wait stands for all 5,000, ending for all at once.",
       facts: [["Rejected", "5,000 in one second"], ["Each told", "wait 30 s"]],
       metrics: { rejected: 5000, returning: "in 30 s" },
       changes: ["+ 5,000 rejected in 1 s", "+ Retry wait: 30 s for all"],
@@ -93,8 +93,8 @@ export const rateOperateStage: StageScene = {
     },
     {
       title: "Jitter spreads them to about 500/s",
-      short: "Jitter",
-      text: "Replay it with jitter: each of the 5,000 rejected Clients adds a random extra delay of up to 10 seconds, so its wait is 30–40 seconds. The waits no longer end together, and the return spreads to about 500 a second instead of 5,000 in one.",
+      short: "Add jitter",
+      text: "With jitter, each of the 5,000 rejected Clients adds a random extra delay of up to 10 seconds, so its wait is 30–40 seconds. The waits no longer end together, and the return spreads to about 500 a second instead of 5,000 in one.",
       facts: [["Jitter", "up to 10 s extra"], ["Return", "5,000 over 10 s"], ["Rate", "about 500/s"]],
       metrics: { rejected: 5000, returning: { n: 500, unit: "/s" }, wait: "30–40 s" },
       changes: ["+ Jitter: up to 10 s", "~ Waits 30–40 s", "~ About 500/s return"],
@@ -115,9 +115,10 @@ export const rateOperateStage: StageScene = {
     },
     {
       title: "Count whom the rule blocks",
-      short: "Metrics",
+      short: "Count decisions",
       text: "Limiter metrics counts every decision, allowed and rejected, by rule, endpoint and client segment. It also measures decision latency, counter-store errors and load on the API service, so operators see both what the rule protects and whom it blocks.",
       facts: [["Count by", "rule, endpoint, segment"], ["Also measure", "latency, store errors"], ["Downstream", "API service load"]],
+      metrics: { rejected: "by rule", returning: "—", wait: "—" },
       changes: ["− Retry wait", "+ Limiter metrics", "+ Rejects counted by rule"],
       events: [
         { type: "hide", nodes: ["wait"] },
@@ -140,7 +141,7 @@ export const rateOperateStage: StageScene = {
     {
       title: "Lower load alone isn’t success",
       short: "False blocks",
-      text: "A new rule ships. Load on the API service falls, but Limiter metrics shows checkout rejects surging: real buyers are blocked. A high reject rate can mean too strict a rule, an attack, or a key grouping unrelated users, so review false blocks as well as protection.",
+      text: "A new rule ships. API service load falls, but Limiter metrics shows checkout rejects surging: real buyers may be blocked. A high reject rate can mean too strict a rule, an attack, or a key grouping unrelated users: watch false blocks, not just load.",
       facts: [["Protection", "API service load down"], ["False blocks", "checkout rejects up"], ["High rejects", "strict, attack or key"]],
       metrics: { rejected: "high" },
       changes: ["~ New rule ships", "~ API service load down", "+ Checkout rejects up"],
@@ -163,7 +164,7 @@ export const rateOperateStage: StageScene = {
     {
       title: "Try a new rule in shadow mode",
       short: "Shadow mode",
-      text: "A new rule can start in shadow mode: the Rate limiter lets every request through, and Limiter metrics logs what the rule would have rejected. Load-test boundary bursts and concurrent requests too. Shadow mode delays protection, so it doesn’t suit a rule written during an active attack.",
+      text: "A new rule can start in shadow mode: the Rate limiter lets every request through, and Limiter metrics logs what the rule would have rejected. Shadow mode delays protection, so it doesn’t suit a rule written during an active attack.",
       facts: [["Shadow mode", "logs, rejects nothing"], ["Not for", "a rule during an attack"], ["Load-test", "boundary bursts, concurrency"]],
       metrics: { rejected: 0, returning: { n: 0, unit: "/s" }, wait: "none" },
       changes: ["~ New rule in shadow mode", "~ Nothing rejected", "+ Would-be rejects logged"],

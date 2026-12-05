@@ -44,7 +44,7 @@ export const rateTokenStage: StageScene = {
     },
     {
       title: "A burst of 10 empties it",
-      short: "Burst",
+      short: "Burst of 10",
       text: "At 0 seconds the bucket is full and 10 requests arrive at once. Each takes a token, so all 10 pass to the API service and the bucket is left with none. Its capacity sets the largest burst.",
       facts: [["Burst", "10 at 0 s"], ["Tokens left", "0 of 10"]],
       metrics: { tokens: { n: 0, unit: " of 10" }, passed: 10 },
@@ -60,8 +60,8 @@ export const rateTokenStage: StageScene = {
     },
     {
       title: "1.5 seconds later it holds 3",
-      short: "Refill",
-      text: "No requests come for 1.5 seconds. The tap drips 2 tokens a second into the Token bucket, so it has earned 3: 1.5 × 2 = 3. Refill sets the long-run pace, about 2 requests a second.",
+      short: "Refill to 3",
+      text: "No requests come for 1.5 seconds. Refill adds 2 tokens a second, so the Token bucket has earned 3: 1.5 × 2 = 3. Refill sets the long-run pace, about 2 requests a second.",
       focus: ["bucket"],
       frame: ["client", "bucket", "api"],
       facts: [["Refill", "1.5 s × 2 = 3"], ["Long-run pace", "about 2 a second"]],
@@ -96,7 +96,7 @@ export const rateTokenStage: StageScene = {
     {
       title: "No timer: refill on arrival, capped at 10",
       short: "Lazy refill",
-      text: "No background timer adds tokens. The Token bucket stores its count and last update time, and works out the refill when a request arrives, never past 10. So a full minute admits at most 130: the starting 10 plus 60 × 2 = 120 from refill.",
+      text: "No background timer adds tokens. The Token bucket stores its count and last update time, and works out the refill when a request arrives, never past 10. So a minute admits at most 130: the starting 10 plus 60 × 2 = 120 from refill.",
       facts: [["Stored", "count + last time"], ["Per minute", "10 + 120 = 130"], ["Amazon API Gateway", "a rate and a burst"]],
       metrics: { time: "60 s", passed: { n: 130, unit: " max" } },
       changes: ["~ Refill worked out on arrival", "~ At most 130 a minute"],
@@ -110,8 +110,8 @@ export const rateTokenStage: StageScene = {
     {
       title: "A leaky bucket drains at a steady 5/s",
       short: "Leaky bucket",
-      text: "If the API service can’t absorb a burst, a full Token bucket is a poor fit: it releases all 10 at once. A Leaky bucket queues requests and drains them at a steady 5 a second, as NGINX’s limit_req does. With 20 queued at 0 s, the last waits 4 s.",
-      facts: [["Queue", "room for 20"], ["Drain", "5 per second"], ["Last waits", "20 ÷ 5 = 4 s"]],
+      text: "A full Token bucket releases all 10 at once, a poor fit when the API service can’t absorb a burst. A Leaky bucket queues requests and drains them at a steady 5 a second: with 20 queued at 0 s, the last waits 4 s.",
+      facts: [["Queue", "20, drains 5 a second"], ["Last waits", "20 ÷ 5 = 4 s"], ["NGINX limit_req", "uses this method"]],
       metrics: { time: "0 s", tokens: "—", passed: { n: 5, unit: "/s" } },
       changes: ["− Token bucket", "+ Leaky bucket: 20 queued", "~ Drains 5 a second"],
       events: [
@@ -129,7 +129,7 @@ export const rateTokenStage: StageScene = {
     {
       title: "A full queue still has to refuse",
       short: "Queue full",
-      text: "A 21st request arrives while all 20 wait. The queue is full, so it gets a 429, or another explicit policy handles it. The Leaky bucket gives the API service a smooth 5 a second, but every queued request pays in delay, up to 4 s here.",
+      text: "A 21st request arrives while all 20 wait. The queue is full, so it gets a 429, or another explicit policy handles it. The Leaky bucket gives the API service a smooth 5 a second, but queued requests pay in delay, up to 4 s.",
       facts: [["Queue full", "reject, or another policy"], ["Output", "a steady 5 per second"], ["Price", "queue delay, up to 4 s"]],
       changes: ["+ 21st request rejected", "~ Smooth output, with queue delay"],
       events: [

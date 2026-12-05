@@ -66,7 +66,7 @@ export const rateWindowsStage: StageScene = {
     {
       title: "The reset lets 200 through in a second",
       short: "Boundary burst",
-      text: "At 12:01:00 a new minute starts and the Window counter resets to 0, so 100 more requests pass: 200 in about a second. That is harmless for a monthly plan quota, and a real problem when the limit protects a small backend like this API service.",
+      text: "At 12:01:00 a new minute starts and the Window counter resets to 0, so 100 more requests pass: 200 in about a second. That is harmless for a monthly plan quota and a real problem for a small backend like this API service.",
       facts: [["12:00:59", "100 pass"], ["12:01:00", "100 pass"]],
       metrics: { last: { n: 200, tone: "hot" } },
       changes: ["~ Window counter resets to 0", "+ 100 more at 12:01:00", "~ 200 in about a second"],
@@ -124,7 +124,7 @@ export const rateWindowsStage: StageScene = {
     },
     {
       title: "Every timestamp costs memory",
-      short: "Memory",
+      short: "Memory cost",
       text: "The Sliding log’s precision costs memory: up to 100 timestamps per key, at 8 bytes each. For one million active clients that is 800 MB before overhead. Two counters per client take about 16 MB.",
       focus: ["slog"],
       frame: ["client", "timer", "limiter", "slog"],
@@ -140,7 +140,7 @@ export const rateWindowsStage: StageScene = {
       short: "Sliding counter",
       // framed without the leaving Sliding log, so the camera moves once, to where the step ends
       frame: ["client", "timer", "limiter", "prev", "curr", "api"],
-      text: "A sliding counter keeps two counters per key. The Previous minute saw 80 requests, the Current minute has 30, and we are 15 s in. The rolling minute still covers 75% of the previous one: 80 × 0.75 + 30 = 90, under 100, so the request passes.",
+      text: "A sliding counter keeps two counters per key. The Previous minute saw 80 requests and the Current minute, 15 s in, has 30. The rolling minute covers 75% of the previous one: 80 × 0.75 + 30 = 90, under 100, so the request passes.",
       facts: [["Previous", "80 × 0.75 = 60"], ["Current", "30"], ["Estimate", "90 of 100"]],
       metrics: { last: 90, rejected: 0, state: "2 counters" },
       changes: ["− Sliding log", "+ Previous minute: 80, Current minute: 30", "~ Estimate 90: the request passes"],
@@ -162,7 +162,7 @@ export const rateWindowsStage: StageScene = {
     {
       title: "The estimate assumes an even spread",
       short: "Even spread",
-      text: "The weighting assumes the previous minute’s 80 requests were spread evenly. If all 80 came in its last 15 s, the real last 60 s hold 110 while the estimate still says 90. Choose it when approximation is acceptable; a hard rolling cap needs a stricter method.",
+      text: "The weighting assumes the previous minute’s 80 were spread evenly. If all 80 came in its last 15 s, the real last 60 s hold 110 while the estimate says 90. Choose it when approximation is acceptable; a hard rolling cap needs a stricter method.",
       facts: [["Estimate", "90"], ["Real last 60 s", "80 + 30 = 110"], ["Cloudflare", "wrote about using it"]],
       metrics: { last: { n: 110, tone: "hot" } },
       changes: ["~ All 80 in the previous minute’s last 15 s", "~ Real last 60 s: 110, estimate: 90"],
@@ -175,8 +175,8 @@ export const rateWindowsStage: StageScene = {
     },
     {
       title: "Same burst, three algorithms",
-      short: "Compare",
-      text: "Pick an algorithm to replay the burst. Fixed window passes all 200 and stores 1 counter. Sliding log passes 100 and stores 100 timestamps. Sliding counter, at 12:01:00, counts the previous minute in full: 100 × 1.0 + 0 = 100, and refuses the second 100.",
+      short: "Three algorithms",
+      text: "Replay the burst with each algorithm. Fixed window passes all 200 and stores 1 counter. Sliding log passes 100 and stores 100 timestamps. Sliding counter, at 12:01:00, counts the previous minute in full: 100 × 1.0 + 0 = 100, and refuses the second 100.",
       facts: [["Burst", "100 at 12:00:59, 100 at 12:01:00"], ["Lab, 6 s bursts", "Sliding counter: 110 pass"]],
       changes: ["− Previous and Current minute", "~ The boundary burst again"],
       events: [

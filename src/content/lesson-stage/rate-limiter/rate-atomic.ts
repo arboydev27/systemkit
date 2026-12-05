@@ -21,7 +21,7 @@ import type { StageScene } from "../../../lib/lesson-stage/types";
 export const rateAtomicStage: StageScene = {
   id: "rate-atomic",
   layout: "timeline",
-  intro: "Watch two limiter workers both claim the last slot under a limit of 100, then replay the race with INCR, a Lua script, a lost expiry and a store that goes down.",
+  intro: "Watch two limiter workers both claim the last slot under a limit of 100, then fix the race with INCR and a Lua script, and see what a lost expiry and a store outage do.",
   metrics: [
     { id: "count", label: "Counter" },
     { id: "admitted", label: "Admitted" },
@@ -69,9 +69,9 @@ export const rateAtomicStage: StageScene = {
     {
       title: "B writes 100 too: 101 get in",
       short: "B overwrites",
-      text: "Worker B writes the 100 it worked out from its stale read and lets its request through too. Two requests passed, so 101 were admitted while the counter says 100. With one process owning a counter, a local atomic variable is enough; the race appears once workers share state.",
+      text: "Worker B writes the 100 it worked out from its stale read and lets its request through too. Two requests passed, so 101 were admitted while the counter says 100. The check and the write must form one atomic operation.",
       metrics: { admitted: { n: 101, unit: " of 100", tone: "hot" } },
-      facts: [["Counter says", "100"], ["Admitted", "101"]],
+      facts: [["Counter says", "100"], ["Admitted", "101"], ["One process", "local atomic is enough"]],
       changes: ["~ Counter 100 again", "+ B’s request allowed", "~ 101 admitted"],
       events: [
         { type: "packet", path: ["b", "count"], label: "SET 100" },
@@ -81,8 +81,8 @@ export const rateAtomicStage: StageScene = {
     },
     {
       title: "INCR counts and answers in one step",
-      short: "INCR",
-      text: "Replay the race with INCR, which Redis runs atomically and which returns the new value, so a worker increments first and rejects above the limit. A gets 100 and allows; B gets 101 and returns 429. Calling INCR after a separate GET does not solve the race.",
+      short: "Atomic INCR",
+      text: "Replay the race with INCR: Redis runs it atomically and returns the new value, so a worker increments first and rejects above the limit. A gets 100 and allows; B gets 101 and returns 429. INCR after a separate GET does not solve the race.",
       metrics: { count: 101, admitted: { n: 100, unit: " of 100" } },
       facts: [["INCR returns", "the new value"], ["GET, then INCR", "still races"]],
       changes: ["~ Both send INCR", "+ A gets 100: allowed", "+ B gets 101: 429"],
@@ -101,7 +101,7 @@ export const rateAtomicStage: StageScene = {
     {
       title: "A Lua script runs without interleaving",
       short: "Lua script",
-      text: "A token bucket reads and writes several fields, so it needs a short Lua script. Redis runs a script without interleaving other commands: here A’s reads 99 and sets 100 while B’s waits, then finds 100 and rejects. Keep scripts short: a slow one delays everyone.",
+      text: "Put the check and the write in one short Lua script, which Redis runs without interleaving: A’s reads 99 and sets 100 while B’s waits, then finds 100 and rejects. A token bucket’s several fields need this. Keep scripts short: a slow one delays everyone.",
       metrics: { count: 100, admitted: { n: 100, unit: " of 100" } },
       facts: [["Token bucket", "several fields"], ["Slow script", "delays everyone"]],
       changes: ["~ Check and update in one script", "+ B’s script waits", "+ B’s request rejected"],
@@ -122,10 +122,10 @@ export const rateAtomicStage: StageScene = {
     },
     {
       title: "Set the expiry with the count",
-      short: "Expiry",
-      text: "Expiry reclaims counters. Worker A’s INCR starts a new window’s key at 1, then A dies before its separate EXPIRE, so the key never expires. The count never resets: once it passes 100, Worker B’s INCR returns 101 and that client is blocked for good. Set both together.",
+      short: "Lost expiry",
+      text: "Worker A’s INCR starts a new window’s key at 1, then A dies before its separate EXPIRE, so the key never expires. Minutes later the count has passed 100: Worker B’s INCR returns 101 and that client is blocked for good. Set both together.",
       metrics: { count: 101, admitted: { n: 100, unit: " of 100" } },
-      facts: [["Fix", "INCR + EXPIRE together"]],
+      facts: [["Expiry", "reclaims counters"], ["Fix", "INCR + EXPIRE together"]],
       changes: ["+ New key at 1", "− Worker A dies before EXPIRE", "+ Key never expires", "+ Client blocked for good"],
       events: [
         { type: "state", node: "count", readout: "" },
@@ -136,7 +136,7 @@ export const rateAtomicStage: StageScene = {
         { type: "mark", node: "a", text: "dies before EXPIRE", tone: "hot" },
         { type: "state", node: "a", light: "hot", tone: "hot", down: true, gap: 0 },
         { type: "span", id: "ttl", node: "count", label: "never expires", tone: "hot", t: 2.75, gap: 160 },
-        { type: "packet", path: ["b", "count"], label: "INCR", t: 3.5, dur: 0.75 },
+        { type: "packet", path: ["b", "count"], label: "INCR, minutes later", t: 3.5, dur: 0.75 },
         { type: "packet", path: ["count", "b"], label: "101", kind: "response", dur: 0.75 },
         { type: "state", node: "count", readout: "101", gap: 0 },
         { type: "mark", node: "b", text: "429 for good", tone: "hot" },
@@ -145,9 +145,9 @@ export const rateAtomicStage: StageScene = {
     {
       title: "Choose fail-open or fail-closed per endpoint",
       short: "Store down",
-      text: "If the store fails, each endpoint needs an explicit policy. Worker A serves product search, a low-risk read, so it fails open and allows. Worker B sends SMS codes, expensive and open to abuse, so it fails closed with a 429. Monitor store latency: every enforced request may depend on it.",
+      text: "If the store fails, each endpoint needs an explicit policy. Worker A serves product search, a low-risk read, so it fails open and allows. Worker B sends SMS codes, expensive and open to abuse, so it fails closed with a 429.",
       metrics: { count: "down", admitted: "search only" },
-      facts: [["Product search", "fail open"], ["Send SMS code", "fail closed"]],
+      facts: [["Product search", "fail open"], ["Send SMS code", "fail closed"], ["Monitor", "store latency"]],
       changes: ["~ Store down", "+ Search fails open", "+ SMS codes fail closed"],
       events: [
         { type: "state", node: "a", light: "on", tone: "", down: false, detail: "search: fail open" },

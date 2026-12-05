@@ -21,7 +21,7 @@ export const ratePlacementStage: StageScene = {
   // store, so the camera stays close enough for every label to read.
   nodes: [
     { id: "abuser", role: "client", label: "Abusive client", detail: "5,000 requests/s", at: [0, 0] },
-    { id: "app", role: "client", label: "API client", detail: "paces its calls", at: [0, 1.65], appear: 1 },
+    { id: "client", role: "client", label: "API client", detail: "paces its calls", at: [0, 1.65], appear: 1 },
     { id: "lb", role: "balancer", label: "Load balancer", detail: "spreads requests", at: [1, 0] },
     { id: "limiter", role: "limiter", label: "Rate limiter", detail: "gateway or proxy", at: [2, 0], appear: 1 },
     { id: "rules", role: "doc", label: "Rate rules", detail: "cached policy", at: [2, 1.65], appear: 2 },
@@ -30,7 +30,7 @@ export const ratePlacementStage: StageScene = {
   ],
   links: [
     { from: "abuser", to: "lb" },
-    { from: "app", to: "lb" },
+    { from: "client", to: "lb" },
     { from: "lb", to: "api", unless: "limiter" },
     { from: "lb", to: "limiter" },
     { from: "limiter", to: "api" },
@@ -55,7 +55,7 @@ export const ratePlacementStage: StageScene = {
     },
     {
       title: "Check before the expensive work",
-      short: "Gate",
+      short: "Gate first",
       text: "A Rate limiter now stands between the Load balancer and the API service: a gateway, a proxy or middleware that can reject a request before any app work. The API client’s request is checked first; only then does the API service spend its 20 ms.",
       facts: [["App-level limiter", "knows the customer’s plan"], ["No custom code", "Amazon API Gateway, NGINX"], ["Choose by", "features, rules, hop cost"]],
       metrics: { reach: "allowed only", cpu: "20 ms each" },
@@ -63,7 +63,7 @@ export const ratePlacementStage: StageScene = {
       events: [
         { type: "hide", nodes: ["abuser"] },
         { type: "state", node: "api", light: "idle", tone: "", readout: "", with: true },
-        { type: "state", nodes: ["app", "limiter"], light: "on" },
+        { type: "state", nodes: ["client", "limiter"], light: "on" },
         { type: "packet", path: ["lb", "limiter", "api"], label: "request", with: true },
         { type: "note", node: "limiter", text: "checked before app work", gap: 0 },
         { type: "state", node: "api", light: "work", with: true },
@@ -72,10 +72,10 @@ export const ratePlacementStage: StageScene = {
     },
     {
       title: "One decision from a rule and a counter",
-      short: "Decide",
+      short: "One decision",
       text: "The Rate limiter reads the rule, 100 per minute, from Rate rules and increments this key’s count in the Counter store: 42. With 42 of 100 used, it forwards the request to the API service; past 100 it would return a 429 instead.",
       focus: ["limiter", "rules", "store", "api"],
-      frame: ["app", "lb", "limiter", "rules", "store", "api"],
+      frame: ["client", "lb", "limiter", "rules", "store", "api"],
       facts: [["Rule", "100 per minute per key"], ["Count", "42 of 100"], ["Decision", "forward, or 429"]],
       changes: ["+ Rate rules", "+ Counter store", "~ 42 of 100: forwarded"],
       events: [
@@ -97,7 +97,7 @@ export const ratePlacementStage: StageScene = {
       short: "Shared counters",
       text: "The Rate limiter runs as three stateless copies. Rules change rarely, so each copy caches them and Rate rules sits idle. Counters change on every request, so all three increment one shared count in the Counter store and enforce one quota of 100 per minute.",
       focus: ["limiter", "rules", "store", "api"],
-      frame: ["app", "lb", "limiter", "rules", "store", "api"],
+      frame: ["client", "lb", "limiter", "rules", "store", "api"],
       facts: [["Rules", "change rarely: cached"], ["Counters", "change every request"]],
       changes: ["~ 3 stateless limiters", "~ One shared count", "~ Rules cached"],
       events: [
@@ -106,7 +106,7 @@ export const ratePlacementStage: StageScene = {
         { type: "note", node: "limiter", text: "rules cached", with: true },
         {
           type: "stream", every: 420, with: true, routes: [
-            { path: ["app", "lb", "limiter", "api"], w: 2 },
+            { path: ["client", "lb", "limiter", "api"], w: 2 },
             { path: ["limiter", "store"], w: 1 },
             { path: ["store", "limiter"], w: 1, kind: "response" },
           ],
@@ -118,7 +118,7 @@ export const ratePlacementStage: StageScene = {
     },
     {
       title: "Rejecting at the gate saves 100 cores",
-      short: "Payoff",
+      short: "Cores saved",
       text: "The Abusive client returns at 5,000 requests a second. The Rate limiters turn its requests away with a 429, so none reach the API service and none of their 20 ms is spent: 5,000 × 0.02 s saves 100 CPU cores.",
       focus: ["abuser", "lb", "limiter", "api", "store"],
       frame: ["abuser", "lb", "limiter", "rules", "store", "api"],
@@ -126,7 +126,7 @@ export const ratePlacementStage: StageScene = {
       metrics: { reach: { n: 0, unit: "/s" }, cpu: { n: 0, unit: " cores" }, rejected: { n: 5000, unit: "/s" } },
       changes: ["+ Abusive client returns", "− API client", "~ 5,000/s get a 429", "~ 100 cores saved"],
       events: [
-        { type: "hide", nodes: ["app"] },
+        { type: "hide", nodes: ["client"] },
         { type: "show", nodes: ["abuser"], with: true },
         { type: "state", node: "api", light: "idle", readout: "", with: true },
         { type: "state", node: "store", light: "on", readout: "", with: true },
@@ -145,18 +145,18 @@ export const ratePlacementStage: StageScene = {
     },
     {
       title: "The gate adds a hop and a dependency",
-      short: "Price",
+      short: "Added hop",
       text: "Every request, allowed ones too, now pays a round trip to the Counter store, one more dependency that can fail. Authenticate before any per-key limit, since an unverified key could spend someone else’s quota, and keep a coarse IP limit in front of authentication.",
-      focus: ["app", "lb", "limiter", "store", "api"],
-      frame: ["abuser", "app", "lb", "limiter", "rules", "store", "api"],
+      focus: ["client", "lb", "limiter", "store", "api"],
+      frame: ["abuser", "client", "lb", "limiter", "rules", "store", "api"],
       facts: [["Every request", "+1 store round trip"], ["Before auth", "coarse IP limit"], ["After auth", "per-key limit"]],
       metrics: { reach: "allowed only", cpu: "20 ms each" },
       changes: ["+ API client", "+ 1 store round trip per request", "+ The store can fail"],
       events: [
-        { type: "show", nodes: ["app"] },
+        { type: "show", nodes: ["client"] },
         { type: "state", node: "limiter", detail: "IP → auth → key", with: true },
         { type: "state", node: "api", readout: "", with: true },
-        { type: "state", node: "app", light: "on" },
+        { type: "state", node: "client", light: "on" },
         {
           type: "stream", every: 360, with: true, routes: [
             { path: ["abuser", "lb", "limiter"], w: 2 },
