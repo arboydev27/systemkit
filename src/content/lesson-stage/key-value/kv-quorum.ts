@@ -24,9 +24,9 @@ export const kvQuorumStage: StageScene = {
   nodes: [
     { id: "client", role: "client", label: "Client", detail: "put / get", at: [0, 0] },
     { id: "coord", role: "coordinator", label: "Coordinator", detail: "N = 3", at: [1, 0], opts: { count: 3, items: 0 } },
-    { id: "a", role: "database", label: "Replica A", detail: "Lab’s Replica 1", at: [2.4, -1.5] },
-    { id: "b", role: "database", label: "Replica B", detail: "Lab’s Replica 2", at: [2.4, 0] },
-    { id: "c", role: "database", label: "Replica C", detail: "Lab’s Replica 3", at: [2.4, 1.5] },
+    { id: "a", role: "database", label: "Replica A", detail: "lab’s Replica 1", at: [2.4, -1.5] },
+    { id: "b", role: "database", label: "Replica B", detail: "lab’s Replica 2", at: [2.4, 0] },
+    { id: "c", role: "database", label: "Replica C", detail: "lab’s Replica 3", at: [2.4, 1.5] },
   ],
   links: [
     { from: "client", to: "coord" },

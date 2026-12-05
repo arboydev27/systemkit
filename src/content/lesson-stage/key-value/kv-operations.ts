@@ -147,8 +147,9 @@ export const kvOperationsStage: StageScene = {
         { type: "packet", path: ["coord", "r2"], label: "write", with: true },
         { type: "packet", path: ["coord", "r3"], label: "write", with: true },
         { type: "state", node: "coord", light: "work", opts: { count: 3, items: 3 } },
-        { type: "packet", path: ["coord", "clients"], label: "ok", kind: "response", lost: true },
-        { type: "note", node: "clients", text: "timed out" },
+        // A reply lost to a timeout is trouble, orange as pt-idempotency’s lost 200 OK and os-monolith’s timed-out charge.
+        { type: "packet", path: ["coord", "clients"], label: "ok", kind: "hot", lost: true },
+        { type: "note", node: "clients", text: "timed out", tone: "hot" },
         { type: "packet", path: ["clients", "coord"], label: "retry · ID 7" },
         { type: "note", node: "coord", text: "ID 7: applied once", tone: "work" },
       ],
