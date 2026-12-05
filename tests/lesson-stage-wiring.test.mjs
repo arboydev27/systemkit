@@ -18,9 +18,10 @@ const { chapters } = require("../src/content/chapters.ts");
 const { hasStage, stagedLessons } = require("../src/content/lesson-stage/staged.ts");
 const { stateBefore } = require("../src/lib/lesson-stage/model.ts");
 const { validateScene } = require("../src/lib/lesson-stage/validate.ts");
+const { isMethodScene, validateMethodScene, calcValues, defaultInputs, flowCardsAt, dayCurve } = require("../src/lib/lesson-stage/method.ts");
 
 const folder = (chapterId) => new URL(`../src/content/lesson-stage/${chapterId}/`, import.meta.url);
-const isScene = (value) => value !== null && typeof value === "object" && "id" in value && "steps" in value && "nodes" in value;
+const isScene = (value) => value !== null && typeof value === "object" && "id" in value && "steps" in value && ("nodes" in value || isMethodScene(value));
 
 for (const chapter of chapters) {
   test(`${chapter.id}: every staged lesson has a valid scene and one line in player.tsx`, () => {
@@ -38,6 +39,7 @@ for (const chapter of chapters) {
       const scene = Object.values(require(fileURLToPath(file))).find(isScene);
       assert.ok(scene, `${id}.ts exports a scene`);
       assert.equal(scene.id, id);
+      if (isMethodScene(scene)) { assert.deepEqual(validateMethodScene(scene), []); continue; }
       assert.deepEqual(validateScene(scene), []);
       // every step can be reached from the start without errors
       for (let i = 0; i <= scene.steps.length; i++) stateBefore(scene, i);
@@ -69,4 +71,27 @@ test("staged.ts and StagePlayer.tsx cover exactly the chapters in chapters.ts", 
   const stagePlayer = readFileSync(new URL("../src/components/lesson-stage/StagePlayer.tsx", import.meta.url), "utf8");
   const loaded = [...stagePlayer.matchAll(/import\("@\/content\/lesson-stage\/([^/"]+)\/player"\)/g)].map(([, id]) => id);
   assert.deepEqual(loaded.toSorted(), ids);
+});
+
+test("method stages: the traffic calculator keeps the lesson's figures, and a flow's choices change its sheet", () => {
+  const { estimateTrafficStage } = require("../src/content/lesson-stage/estimation/estimate-traffic.ts");
+  const v = calcValues(estimateTrafficStage, defaultInputs(estimateTrafficStage));
+  assert.equal(v.daily, 8_640_000);
+  assert.equal(v.average, 100);
+  assert.equal(v.peak, 500);
+  assert.equal(Math.round(v.hour), 480);
+  assert.equal(v.plan, 750);
+  assert.equal(Math.round(v.spike), 16_667);
+  for (const m of [1, 2, 5, 10, 20]) {
+    const c = dayCurve(m);
+    const mean = c.reduce((a, b) => a + b, 0) / c.length;
+    assert.ok(Math.abs(mean - 1) < 0.03, `curve for ${m}× averages 1 (${mean})`);
+    assert.ok(Math.abs(Math.max(...c) - m) < 0.01, `curve for ${m}× peaks at ${m}`);
+    assert.ok(Math.min(...c) > 0, `curve for ${m}× stays above 0`);
+  }
+  const { frameworkRequirementsStage: flow } = require("../src/content/lesson-stage/framework/framework-requirements.ts");
+  const first = flowCardsAt(flow, flow.steps.length - 1, {}).map((c) => c.text);
+  const second = flowCardsAt(flow, flow.steps.length - 1, { 1: 1 }).map((c) => c.text);
+  assert.ok(first.includes("Cache or precomputed feed") && !second.includes("Cache or precomputed feed"));
+  assert.deepEqual(flowCardsAt(flow, 0, {}).map((c) => c.lane), ["does", "does", "does"]);
 });
