@@ -220,7 +220,7 @@ function BarSet({ scene, c, values, step }: { scene: CalcScene; c: BarsChart; va
           <rect className={styles.seg} data-shade={0} data-tone={b.tone} x={pad} y={y0} width={Math.max(2, x(v(b)) - pad)} height={barH} rx={barH / 2} />
         </g>;
       })}
-      {c.note ? <text className={styles.chartNote} data-on={seen(c.note.row) || undefined} x={width - pad} y={height - 9} textAnchor="end">≈ {formatCalc(values[c.note.row])} {c.note.unit}</text> : null}
+      {c.note ? <text className={styles.chartNote} data-on={seen(c.note.row) || undefined} data-now={now(c.note.row) || undefined} x={width - pad} y={height - 9} textAnchor="end">≈ {formatCalc(values[c.note.row])} {c.note.unit}</text> : null}
     </svg>
   </div>;
 }
@@ -231,7 +231,8 @@ function Fleet({ scene, c, values, inputs, step }: { scene: CalcScene; c: FleetC
   const { seen, now } = marks(scene, step);
   const healthy = Math.max(1, Math.round(values[c.count]));
   const spares = seen(c.spares) ? Math.max(0, Math.round(values[c.spares]) - healthy) : 0;
-  const failed = seen(c.fail) ? 1 : 0;
+  // the failure shows from its step on, but not on a step about the count itself (a what-if on the peak)
+  const failed = seen(c.fail) && !now(c.count) ? 1 : 0;
   const total = healthy + spares, running = Math.max(1, total - failed);
   const load = values[c.load], tested = values[c.tested], target = inputs[c.target];
   const util = load / (running * tested);
@@ -246,6 +247,7 @@ function Fleet({ scene, c, values, inputs, step }: { scene: CalcScene; c: FleetC
   const note = `${running} running · ${formatCalc(util, "percent")} of tested each`;
   return <div ref={ref} className={styles.chart}>
     {ready ? <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`${running} instances running, each at ${formatCalc(util, "percent")} of its tested capacity; target ${formatCalc(target, "percent")}.`}>
+      <g className={styles.fleet} data-on={seen(c.count) || undefined}>
       {Array.from({ length: shown }, (_, i) => {
         const down = failed && i === healthy - 1, spare = i >= healthy;
         const x0 = left + i * (cw + gap);
@@ -256,6 +258,7 @@ function Fleet({ scene, c, values, inputs, step }: { scene: CalcScene; c: FleetC
           {spare && cw >= 28 ? <text className={styles.axisText} x={x0 + cw / 2} y={height - 10} textAnchor="middle">spare</text> : null}
         </g>;
       })}
+      </g>
       <g className={styles.mark} data-on="" data-now={now(c.count) || undefined}>
         <line className={styles.limitLine} x1={pad} x2={width - pad} y1={y(target)} y2={y(target)} />
         <text className={styles.axisText} x={pad} y={top - 6}>tested max {formatCalc(tested)}/s</text>
@@ -297,6 +300,8 @@ export function CalcBoard({ scene, step, inputs, setInput }: {
     return () => window.clearTimeout(id);
   }, [step]);
   const toneOf = (row: CalcRow) => (typeof row.tone === "function" ? row.tone(values) : row.tone);
+  // a row's colour waits for its step; trouble (orange) belongs to the step that shows it, an answer (blue) stays
+  const tone = (state: string, t: ReturnType<typeof toneOf>) => (state === "later" || (state === "done" && t === "hot") ? undefined : t);
 
   return <div className={styles.board} data-kind="calc" data-overview={step < 0 || undefined}>
     {scene.chart.kind === "day" ? <DayChart scene={scene} c={scene.chart} values={shown} step={step} />
@@ -310,7 +315,7 @@ export function CalcBoard({ scene, step, inputs, setInput }: {
         const open = !!input && (now || opened === row.id);
         const index = input ? Math.max(0, input.ladder.indexOf(inputs[input.id])) : 0;
         const sliderId = `${scene.id}-${row.id}`;
-        return <div key={row.id} role="listitem" className={styles.row} data-state={state} data-open={open || undefined} data-aside={row.aside || undefined} data-tone={state === "later" ? undefined : toneOf(row)}>
+        return <div key={row.id} role="listitem" className={styles.row} data-state={state} data-open={open || undefined} data-aside={row.aside || undefined} data-tone={tone(state, toneOf(row))}>
           <span className={styles.op} aria-hidden="true">{row.op}</span>
           {input
             ? <button type="button" className={styles.rowHead} aria-expanded={open} aria-controls={sliderId} onClick={() => setOpened(open && !now ? null : row.id)}>

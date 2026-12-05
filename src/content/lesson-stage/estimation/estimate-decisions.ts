@@ -56,7 +56,7 @@ export const estimateDecisionsStage: CalcScene = {
       short: "N+1",
       text: "A seventh instance, often called N+1 capacity, keeps the fleet at target during a failure. Whether it is worth paying for depends on behavior at 80%.",
       focus: ["fleet"],
-      set: { peak: 1200 },
+      set: { peak: 1200, spare: 1 },
       changes: ["+ one instance held for failure"],
     },
     {
@@ -64,7 +64,7 @@ export const estimateDecisionsStage: CalcScene = {
       short: "Sensitivity",
       text: "Doubling the peak to 2,400 moves the count from 6 to 12: more of the same, no redesign. If doubling an input changes the component choice instead, that input deserves measurement.",
       focus: ["count"],
-      set: { peak: 2400 },
+      set: { peak: 2400, spare: 0 },
       facts: [["2,400 ÷ 210", "≈ 11.4 → 12"]],
     },
   ],

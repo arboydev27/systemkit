@@ -20,7 +20,7 @@ export const estimateLimitsStage: CalcScene = {
     { id: "work", op: "+", label: "Application", input: "app", value: (v) => v.app, unit: "ms" },
     { id: "store", op: "+", label: "Data access", input: "data", value: (v) => v.data, unit: "ms" },
     { id: "spent", op: "=", label: "One request", value: (v) => v.rtt + v.app + v.data, unit: "ms", tone: (v) => (v.spent > v.target ? "hot" : "work") },
-    { id: "slow", op: "≈", label: "Calls per page", input: "calls", value: (v) => 1 - Math.pow(0.99, v.calls), unit: "chance of a slow one", format: "percent", aside: true },
+    { id: "slow", op: "≈", label: "Calls", input: "calls", value: (v) => 1 - Math.pow(0.99, v.calls), unit: "chance of a slow one", format: "percent", aside: true },
     { id: "down", op: "", label: "Uptime", input: "avail", value: (v) => (1 - v.avail) * 30 * 24 * 60, unit: "min down a month", tone: "work" },
   ],
   chart: {
