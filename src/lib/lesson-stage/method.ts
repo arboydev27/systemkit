@@ -180,7 +180,8 @@ export function dayCurve(peak: number, centre = 19.5, samples = 96): number[] {
 
 /** A number as people say it in an estimate: 8,640,000 · 100 · 1.5 · 20%. */
 export function formatCalc(n: number, format: CalcInput["format"] = "count", short = false): string {
-  if (format === "percent") return `${+(n * 100).toFixed(2)}%`;
+  // uptime keeps its nines (99.99%); other shares need one decimal at most (66.7%)
+  if (format === "percent") return `${+(n * 100).toFixed(n >= 0.99 && n < 1 ? 3 : 1)}%`;
   if (format === "times") return `${n % 1 ? n.toFixed(1) : n}×`;
   if (!Number.isFinite(n)) return "—";
   // an input's own value, beside its label: 1M, 250k

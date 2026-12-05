@@ -24,8 +24,10 @@ function useGlide(target: Record<string, number>): Record<string, number> {
         const v = a > 0 && b > 0 ? Math.exp(Math.log(a) + (Math.log(b) - Math.log(a)) * e) : a + (b - a) * e;
         return [k, v];
       }));
-      from.current = mid;
-      setShown(mid);
+      // land exactly on the target: a glide through log space can stop a hair short (7 shown as 7.0)
+      const next = p >= 1 ? end : mid;
+      from.current = next;
+      setShown(next);
       if (p < 1) frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
