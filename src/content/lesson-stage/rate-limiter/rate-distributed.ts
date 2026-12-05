@@ -106,10 +106,11 @@ export const rateDistributedStage: StageScene = {
           ],
         },
         { type: "state", node: "a", light: "on", with: true },
-        // The pill stays (at the lost count's 0) while Worker A is down, so the note is laid out above it on a phone.
+        // A down part drops its pill, so the note waits for the new Worker A's "0 of 100": a note laid out with no pill
+        // would cover the pill when it returns on a phone.
         { type: "state", node: "a", down: true, readout: "0 of 100", gap: 800 },
-        { type: "note", node: "a", text: "count lost", tone: "hot", with: true },
         { type: "state", node: "a", down: false, light: "work", readout: "0 of 100", gap: 400 },
+        { type: "note", node: "a", text: "count lost", tone: "hot", with: true },
         { type: "stream", every: 220, with: true, routes: [{ path: ["client", "lb", "a"], kind: "hot" }] },
         { type: "state", node: "a", readout: "100 of 100", tone: "hot", gap: 1000 },
       ],
@@ -155,7 +156,7 @@ export const rateDistributedStage: StageScene = {
     {
       title: "A distant store slows every check",
       short: "Far store",
-      text: "The workers now run in two regions. The API client and Worker A are in Frankfurt, the one counter store, the Virginia store, across the Atlantic. Each check, here the 43rd of a new minute, pays a transatlantic round trip: tens of milliseconds.",
+      text: "The workers now run in two regions. The API client and Worker A are in Frankfurt; the Virginia store, the one counter, is across the Atlantic. Each check, here the 43rd request of a new minute, pays a transatlantic round trip: tens of milliseconds.",
       focus: ["client", "a", "store"],
       frame: ["client", "a", "b", "store"],
       facts: [["API client, Worker A", "in Frankfurt"], ["Counter store", "in Virginia"], ["Each check", "tens of ms"]],
