@@ -121,6 +121,8 @@ function checkChapter(id) {
   const stageDir = path.join(root, "src/content/lesson-stage", id);
   if (fs.existsSync(path.join(stageDir, "index.ts"))) {
     const { validateScene } = require(path.join(root, "src/lib/lesson-stage/validate.ts"));
+    // the framework and estimation chapters play method stages (a decision flow or a calculator), checked by their own rules
+    const { isMethodScene, validateMethodScene } = require(path.join(root, "src/lib/lesson-stage/method.ts"));
     const relative = (file) => path.relative(root, path.join(stageDir, file));
     const staged = require(path.join(stageDir, "index.ts")).staged;
     if (!Array.isArray(staged)) problems.push(`stage: ${relative("index.ts")} must export a staged list`);
@@ -140,10 +142,10 @@ function checkChapter(id) {
       if (count > 1) problems.push(`stage ${sceneId}: ${relative("player.tsx")} has ${count} lines for it, keep one`);
       const file = `${sceneId}.ts`;
       if (!fs.existsSync(path.join(stageDir, file))) { problems.push(`stage ${sceneId}: missing ${relative(file)}`); return; }
-      const scene = Object.values(require(path.join(stageDir, file))).find((value) => value && typeof value === "object" && "id" in value && "steps" in value && "nodes" in value);
+      const scene = Object.values(require(path.join(stageDir, file))).find((value) => value && typeof value === "object" && "id" in value && "steps" in value && ("nodes" in value || isMethodScene(value)));
       if (!scene) { problems.push(`stage ${sceneId}: ${relative(file)} exports no scene`); return; }
       if (scene.id !== sceneId) problems.push(`stage ${sceneId}: scene id "${scene.id}" should match its file name`);
-      for (const issue of validateScene(scene)) problems.push(`stage ${issue}`);
+      for (const issue of isMethodScene(scene) ? validateMethodScene(scene) : validateScene(scene)) problems.push(`stage ${issue}`);
     });
     for (const line of lines) if (!listed.some((sceneId) => wired(line, sceneId))) problems.push(`stage ${line.key}: extra line in ${relative("player.tsx")} ("${line.key}" loads ${line.target}); each line is a listed id loading "./<id>"`);
     for (const file of fs.readdirSync(stageDir).filter((name) => name.endsWith(".ts") && name !== "index.ts")) {

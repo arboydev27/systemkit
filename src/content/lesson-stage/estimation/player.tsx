@@ -1,6 +1,9 @@
 "use client";
 import dynamic from "next/dynamic";
-import { played, type Players } from "@/components/lesson-stage/played";
+import type { Players } from "@/components/lesson-stage/played";
+import { playedMethod } from "@/components/lesson-stage/played-method";
 
-// Estimating a System: each staged lesson loads only its own scene. Keep one line per id in index.ts.
-export const players: Players = {};
+// Estimating a System: each staged lesson loads only its own scene, played as a calculator. Keep one line per id in index.ts.
+export const players: Players = {
+  "estimate-traffic": dynamic(() => import("./estimate-traffic").then(playedMethod)),
+};
