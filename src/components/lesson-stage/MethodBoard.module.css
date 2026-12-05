@@ -30,12 +30,12 @@
 .rail li[data-state="current"] .railLabel { color: var(--ink); }
 
 /* ---- the flow: this move beside the sheet ---- */
-.flowBody { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.35fr); gap: 16px; }
-.move { display: flex; flex-direction: column; min-height: 0; padding: 18px; border: 1px solid var(--glass-line); border-radius: 14px; background: var(--glass); box-shadow: 0 10px 30px rgb(0 0 0 / 6%); backdrop-filter: blur(14px) saturate(1.4); -webkit-backdrop-filter: blur(14px) saturate(1.4); transition: opacity .35s; }
+.flowBody { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 14px; }
+.move { display: flex; flex-direction: column; min-height: 0; overflow: auto; scrollbar-width: none; padding: 16px; border: 1px solid var(--glass-line); border-radius: 14px; background: var(--glass); box-shadow: 0 10px 30px rgb(0 0 0 / 6%); backdrop-filter: blur(14px) saturate(1.4); -webkit-backdrop-filter: blur(14px) saturate(1.4); transition: opacity .35s; }
 .move[data-hidden] { opacity: .45; pointer-events: none; }
 .eyebrow { margin: 0; color: var(--muted); font-size: 10.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
 .ask { margin: 8px 0 14px; color: var(--ink); font-size: 19px; font-weight: 720; line-height: 1.25; letter-spacing: -.015em; animation: rise .5s var(--fluid) both; }
-.options { display: grid; gap: 8px; }
+.options { display: grid; gap: 7px; }
 .option { display: grid; width: 100%; padding: 11px 13px; border: 1px solid var(--line); border-radius: 12px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; animation: rise .5s var(--fluid) both; transition: border-color .2s, background-color .2s, transform .15s var(--fluid); }
 .option + .option { animation-delay: 60ms; }
 div.option { cursor: default; }
