@@ -127,11 +127,13 @@ export const ptBackpressureStage: StageScene = {
           type: "stream", every: 200, routes: [
             { path: ["callers", "queue"], w: 6 },
             { path: ["queue", "workers"], w: 5, kind: "work" },
-            { path: ["queue", "callers"], w: 1, kind: "hot" },
+            // The rejection is the chosen policy doing its job, so it is quiet with an ink note, as rate-token’s full
+            // Leaky bucket refuses its 21st request; orange stays for the overload this step contains.
+            { path: ["queue", "callers"], w: 1, kind: "quiet" },
           ],
         },
-        { type: "packet", path: ["queue", "callers"], label: "error: queue full", kind: "hot", gap: 500 },
-        { type: "note", node: "queue", text: "200/s rejected", tone: "hot" },
+        { type: "packet", path: ["queue", "callers"], label: "error: queue full", kind: "quiet", gap: 500 },
+        { type: "note", node: "queue", text: "200/s rejected" },
       ],
     },
     {
