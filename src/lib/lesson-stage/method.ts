@@ -26,6 +26,8 @@ export type FlowOption = {
   settles: string;
   /** What it costs or pushes the design toward. */
   costs: string;
+  /** The lesson calls this cost real trouble: its label turns orange. */
+  trouble?: boolean;
   cards?: FlowCard[];
 };
 export type FlowMove = MethodStep & {

@@ -46,7 +46,7 @@ export function FlowBoard({ scene, step, choices, choose }: {
               </span>
               <span className={styles.optionMore}><span>
                 <span className={styles.note}><span className={styles.noteKey}>Settles</span>{o.settles}</span>
-                <span className={styles.note} data-tone="cost"><span className={styles.noteKey}>Costs</span>{o.costs}</span>
+                <span className={styles.note} data-tone={o.trouble ? "hot" : undefined}><span className={styles.noteKey}>Costs</span>{o.costs}</span>
               </span></span>
             </>;
             return move.options.length > 1
