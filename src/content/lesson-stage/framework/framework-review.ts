@@ -43,7 +43,7 @@ export const frameworkReviewStage: FlowScene = {
       text: "A useful review names a trigger: alert when database load holds above 1,800 queries a second, 60% of the limit, and at that point add a cache or read replicas.",
       ask: "When does the design change?",
       options: [
-        { label: "Alert at 1,800 q/s, 60% of limit", settles: "Time to act before saturation", costs: "Then add a cache or read replicas",
+        { label: "Alert at 1,800 q/s, 60% of limit", settles: "Time to act before saturation", costs: "Alerts to tune, someone to answer them",
           cards: [{ lane: "signal", text: "Alert: DB > 1,800 q/s" }, { lane: "next", text: "Add a cache or replicas" }] },
         { label: "When people complain", settles: "No early warning", costs: "Latency climbs before anyone acts", trouble: true,
           cards: [{ lane: "signal", text: "Complaints: too late", open: true }] },

@@ -43,7 +43,7 @@ export const frameworkDeepDiveStage: FlowScene = {
       short: "On write",
       text: "Fan-out on write copies each new post into every follower’s stored feed, so reads are cheap. 100,000 posts a day to 200 followers each is 20 million inserts a day, about 230 a second.",
       ask: "Copy each post into followers’ feeds?",
-      options: [{ label: "100,000 posts × 200 followers", settles: "20 million inserts a day, ≈ 230/s", costs: "Storage for every copied feed" }],
+      options: [{ label: "100,000 posts × 200 followers", settles: "20 million inserts a day, ≈ 230/s", costs: "Many stored copies of each post" }],
       cards: [
         { lane: "write", text: "≈ 230 inserts/s" },
         { lane: "write", text: "A read is one lookup" },
@@ -75,8 +75,8 @@ export const frameworkDeepDiveStage: FlowScene = {
       short: "Stop",
       text: "For each option, say what improves, what becomes more complex and what measurement would settle it. Then stop: further detail rarely changes the outcome.",
       ask: "More detail on the chosen path?",
-      options: [{ label: "Name the measurement, then stop", settles: "Read latency and insert rate decide it", costs: "Detail beyond that rarely pays" }],
-      cards: [{ lane: "decision", text: "Measure p99 and inserts/s" }],
+      options: [{ label: "Name the measurement, then stop", settles: "Read latency and insert rate decide it", costs: "Some questions stay open until measured" }],
+      cards: [{ lane: "decision", text: "Measure latency, inserts/s" }],
     },
   ],
 };
