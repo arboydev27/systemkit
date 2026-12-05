@@ -15,7 +15,7 @@ export const estimateDecisionsStage: CalcScene = {
   rows: [
     { id: "max", op: "", label: "Load-tested limit", input: "tested", value: (v) => v.tested, unit: "req/s each" },
     { id: "each", op: "×", label: "Target", input: "util", value: (v) => v.tested * v.util, unit: "req/s each" },
-    { id: "count", op: "", label: "Instances for a peak of", input: "peak", value: (v) => Math.ceil(v.peak / v.each - 1e-9), unit: "instances" },
+    { id: "count", op: "", label: "Instances for a peak of", input: "peak", value: (v) => Math.ceil(v.peak / v.each - 1e-9), unit: "instances", tone: "work" },
     { id: "after", op: "−", label: "One fails", value: (v) => v.peak / Math.max(1, v.count - 1), unit: "req/s each" },
     { id: "afterUse", op: "=", label: "Of the tested limit", value: (v) => v.after / v.tested, unit: "utilized", format: "percent", tone: (v) => (v.afterUse > v.util + 1e-9 ? "hot" : undefined) },
     { id: "fleet", op: "+", label: "Spares, N+1", input: "spare", value: (v) => v.count + v.spare, unit: "instances", tone: "work" },
@@ -40,6 +40,7 @@ export const estimateDecisionsStage: CalcScene = {
       short: "How many",
       text: "1,200 ÷ 210 ≈ 5.7, so the first estimate is six healthy instances, each running a little under its 70% target at the peak.",
       focus: ["count"],
+      set: { peak: 1200 },
       facts: [["1,200 ÷ 210", "≈ 5.7 → 6"]],
     },
     {
@@ -47,6 +48,7 @@ export const estimateDecisionsStage: CalcScene = {
       short: "A failure",
       text: "If one of six dies, the other five each carry 240 requests a second, 80% utilization: above target, though still below the tested limit. How the service behaves at 80% only a test shows.",
       focus: ["after", "afterUse"],
+      set: { peak: 1200 },
       facts: [["1,200 ÷ 5", "240/s each"]],
     },
     {
@@ -54,6 +56,7 @@ export const estimateDecisionsStage: CalcScene = {
       short: "N+1",
       text: "A seventh instance, often called N+1 capacity, keeps the fleet at target during a failure. Whether it is worth paying for depends on behavior at 80%.",
       focus: ["fleet"],
+      set: { peak: 1200 },
       changes: ["+ one instance held for failure"],
     },
     {
@@ -61,6 +64,7 @@ export const estimateDecisionsStage: CalcScene = {
       short: "Sensitivity",
       text: "Doubling the peak to 2,400 moves the count from 6 to 12: more of the same, no redesign. If doubling an input changes the component choice instead, that input deserves measurement.",
       focus: ["count"],
+      set: { peak: 2400 },
       facts: [["2,400 ÷ 210", "≈ 11.4 → 12"]],
     },
   ],

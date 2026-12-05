@@ -83,7 +83,11 @@ export type CalcRow = {
   tone?: Tone | ((v: Record<string, number>) => Tone | undefined);
 };
 type Tone = "work" | "hot";
-export type CalcStep = MethodStep & { focus: string[] };
+export type CalcStep = MethodStep & {
+  focus: string[];
+  /** Inputs this step sets when it opens, so its words and chart agree (the learner can slide them again). */
+  set?: Record<string, number>;
+};
 /** A day of traffic drawn from the working: rows for the average, the peak, the capacity and a burst. */
 export type DayChart = { kind: "day"; average: string; peak: string; capacity: string; hour?: string; burst?: string; burstAt?: number };
 /** Horizontal bars from rows (in one unit), optionally stacked into one bar against a limit such as a target. */
@@ -94,6 +98,12 @@ export type BarsChart = {
   stacked?: boolean;
   bars: { row: string; label: string; per?: number; tone?: Tone }[];
   limit?: { row: string; label: string };
+  /** A heading over the bars. */
+  title?: string;
+  /** A derived figure printed under the bars, such as a rate in bits. */
+  note?: { row: string; unit: string };
+  /** Several sets of bars; the chart shows the one the current step is about. */
+  groups?: Omit<BarsChart, "kind" | "groups">[];
 };
 /** A fleet of instances, each filled to its utilization, with a target line; one fails, spares join. */
 export type FleetChart = {
@@ -108,7 +118,7 @@ export type CalcChart = DayChart | BarsChart | FleetChart;
 /** The rows a chart reads, for the checks. */
 export function chartRows(chart: CalcChart): string[] {
   if (chart.kind === "day") return [chart.average, chart.peak, chart.capacity, chart.hour, chart.burst].filter((r): r is string => !!r);
-  if (chart.kind === "bars") return [...chart.bars.map((b) => b.row), ...(chart.limit ? [chart.limit.row] : [])];
+  if (chart.kind === "bars") return [chart, ...(chart.groups ?? [])].flatMap((c) => [...c.bars.map((b) => b.row), ...(c.limit ? [c.limit.row] : []), ...(c.note ? [c.note.row] : [])]);
   return [chart.count, chart.spares, chart.load, chart.tested, chart.fail, chart.target];
 }
 
@@ -252,7 +262,14 @@ export function validateMethodScene(scene: MethodScene): string[] {
     const values = calcValues(scene, defaultInputs(scene));
     for (const r of scene.rows) if (!Number.isFinite(values[r.id])) where(`row "${r.id}" isn't a number with the default inputs`);
     for (const id of chartRows(scene.chart)) if (!rows.has(id) && !ids.has(id)) where(`chart names unknown row "${id}"`);
-    scene.steps.forEach((s, i) => { for (const f of s.focus) if (!rows.has(f)) where(`step ${i + 1} focuses unknown row "${f}"`); });
+    scene.steps.forEach((s, i) => {
+      for (const f of s.focus) if (!rows.has(f)) where(`step ${i + 1} focuses unknown row "${f}"`);
+      for (const [id, value] of Object.entries(s.set ?? {})) {
+        const input = scene.inputs.find((x) => x.id === id);
+        if (!input) where(`step ${i + 1} sets unknown input "${id}"`);
+        else if (!input.ladder.includes(value)) where(`step ${i + 1} sets "${id}" to ${value}, which isn't on its ladder`);
+      }
+    });
   }
   return problems;
 }

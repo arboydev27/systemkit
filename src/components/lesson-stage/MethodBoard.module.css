@@ -111,6 +111,8 @@ button.option:active { transform: scale(.985); }
 .segValue { fill: var(--ink); font-weight: 780; font-variant-numeric: tabular-nums; }
 .barValue { fill: var(--ink); font-size: 11.5px; font-weight: 760; font-variant-numeric: tabular-nums; }
 .chartNote { fill: var(--muted); font-size: 10.5px; font-weight: 700; }
+.chartNote[data-tone="work"] { fill: var(--work); }
+.chartNote[data-on] { fill: var(--ink); }
 .axisText { fill: var(--muted); font-size: 10px; font-weight: 650; }
 .instance .box { fill: var(--surface); stroke: var(--line-strong); }
 .instance .fill { fill: var(--ink); fill-opacity: .78; transition: y .5s var(--fluid), height .5s var(--fluid), fill .3s; }

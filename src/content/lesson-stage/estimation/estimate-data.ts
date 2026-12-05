@@ -22,16 +22,25 @@ export const estimateDataStage: CalcScene = {
     { id: "physical", op: "×", label: "Copies", input: "copies", value: (v) => v.logical * v.copies, unit: "TB stored", tone: "work" },
     { id: "vw", op: "", label: "Views a day", input: "views", value: (v) => v.views, unit: "views" },
     { id: "delivered", op: "×", label: "KB each", input: "kb", value: (v) => (v.views * v.kb) / 1e9, unit: "TB a day" },
-    { id: "gbps", op: "÷", label: "86,400 s, in bits", value: (v) => (v.delivered * 8e12) / 86_400 / 1e9, unit: "Gbit/s average" },
+    { id: "gbps", op: "÷", label: "86,400 s, in bits", value: (v) => (v.delivered * 8e12) / 86_400 / 1e9, unit: "Gbit/s average", tone: "work" },
     { id: "origin", op: "×", label: "Misses the CDN", input: "hit", value: (v) => v.delivered * (1 - v.hit), unit: "TB a day at origin", tone: "work" },
   ],
+  // two sets: what is stored (from writes, log scale: a day is tiny next to a year) and what moves (from reads)
   chart: {
     kind: "bars",
-    unit: "TB a day",
-    bars: [
-      { row: "gbDay", label: "Written a day", per: 0.001 },
-      { row: "delivered", label: "Delivered a day", tone: "work" },
-      { row: "origin", label: "Served by the origin" },
+    unit: "TB",
+    bars: [],
+    groups: [
+      { title: "Stored, in TB (log scale)", unit: "TB", scale: "log", bars: [
+        { row: "gbDay", label: "Written a day", per: 0.001 },
+        { row: "logical", label: "Kept for the retention" },
+        { row: "physical", label: "Stored, every copy", tone: "work" },
+      ] },
+      { title: "Moved a day, in TB", unit: "TB", bars: [
+        { row: "gbDay", label: "Written", per: 0.001 },
+        { row: "delivered", label: "Delivered to viewers" },
+        { row: "origin", label: "Served by the origin", tone: "work" },
+      ], note: { row: "gbps", unit: "Gbit/s on average" } },
     ],
   },
   steps: [

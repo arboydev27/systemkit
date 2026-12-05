@@ -149,62 +149,78 @@ function DayChart({ scene, c, values, step }: { scene: CalcScene; c: DaySpec; va
   </div>;
 }
 
-/** Bars from rows in one unit: side by side to compare (log scale for orders of magnitude), or stacked against a limit. */
+/** Bars from rows in one unit: side by side to compare, or stacked against a limit; with groups, the step's own set. */
 function Bars({ scene, c, values, step }: { scene: CalcScene; c: BarsChart; values: Record<string, number>; step: number }) {
+  if (c.groups?.length) {
+    const focus = step >= 0 ? scene.steps[step].focus : [];
+    const rowsOf = (g: Omit<BarsChart, "kind" | "groups">) => [...g.bars.map((b) => b.row), ...(g.note ? [g.note.row] : [])];
+    const reached = new Set(scene.steps.slice(0, Math.max(0, step) + 1).flatMap((st) => st.focus));
+    let g = c.groups.findIndex((x) => rowsOf(x).some((r) => focus.includes(r)));
+    if (g < 0) g = step < 0 ? 0 : Math.max(0, c.groups.map((x) => rowsOf(x).some((r) => reached.has(r))).lastIndexOf(true));
+    return <BarSet scene={scene} c={{ kind: "bars", ...c.groups[g] }} values={values} step={step} />;
+  }
+  return <BarSet scene={scene} c={c} values={values} step={step} />;
+}
+
+function BarSet({ scene, c, values, step }: { scene: CalcScene; c: BarsChart; values: Record<string, number>; step: number }) {
   const [ref, { width, height }] = useSize<HTMLDivElement>();
   const { seen, now } = marks(scene, step);
   const v = (b: BarsChart["bars"][number]) => Math.max(0, values[b.row] * (b.per ?? 1));
   const limit = c.limit ? values[c.limit.row] : 0;
   const total = c.bars.reduce((sum, b) => sum + (seen(b.row) ? v(b) : 0), 0);
   const all = c.bars.map(v);
-  const pad = 14, w = Math.max(0, width - pad * 2 - (c.stacked ? 0 : 76));
-  const max = Math.max(...(c.stacked ? [c.bars.reduce((s, b) => s + v(b), 0), total] : all), limit, 1e-9) * 1.12;
+  const pad = 14, w = Math.max(0, width - pad * 2);
+  const max = Math.max(...(c.stacked ? [c.bars.reduce((s, b) => s + v(b), 0), total] : all), limit, 1e-9) * (c.stacked ? 1.12 : 1);
   const logLo = Math.pow(10, Math.floor(Math.log10(Math.max(1e-9, Math.min(...all.filter((x) => x > 0))))) - 0.3);
   const x = (n: number) => pad + (c.scale === "log"
     ? Math.max(0, (Math.log10(Math.max(n, logLo)) - Math.log10(logLo)) / (Math.log10(max) - Math.log10(logLo))) * w
     : (n / max) * w);
   const ready = width > 0 && height > 0;
-  const unit = (n: number) => `${formatCalc(n)} ${c.unit}`;
+  const unit = (n: number) => `${formatCalc(n)}${c.unit ? ` ${c.unit}` : ""}`;
   if (!ready) return <div ref={ref} className={styles.chart}><svg aria-hidden="true" /></div>;
 
   if (c.stacked) {
-    const barY = height * 0.42, barH = 26;
+    const barH = 24, barY = Math.max(46, Math.min(height * 0.42, height - barH - 36));
     let at = 0;
     const segs = c.bars.map((b, i) => { const from = at; if (seen(b.row)) at += v(b); return { b, i, from, to: at }; });
     const over = c.limit && seen(c.limit.row) && total > limit;
+    const limitTag = c.limit ? `${c.limit.label} ${unit(limit)}` : "";
     return <div ref={ref} className={styles.chart}>
-      <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`${segs.filter((s) => seen(s.b.row)).map((s) => `${s.b.label} ${unit(v(s.b))}`).join(", ")}; ${unit(total)} in all${c.limit ? ` against ${c.limit.label} ${unit(limit)}` : ""}.`}>
+      <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`${segs.filter((s) => seen(s.b.row)).map((s) => `${s.b.label} ${unit(v(s.b))}`).join(", ")}; ${unit(total)} in all${c.limit ? ` against ${limitTag}` : ""}.`}>
+        <text className={styles.chartNote} x={pad} y={18}>{unit(total)} in all</text>
         <rect className={styles.track} x={pad} y={barY} width={w} height={barH} rx={7} />
         {segs.map(({ b, i, from, to }) => <g key={b.row} className={styles.mark} data-on={seen(b.row) || undefined} data-now={now(b.row) || undefined}>
           <rect className={styles.seg} data-shade={i % 3} data-tone={b.tone} x={x(from)} y={barY} width={Math.max(0, x(to) - x(from) - 1.5)} height={barH} rx={4} />
-          <text className={styles.segLabel} x={x(from) + 2} y={barY + barH + 18 + (i % 2) * 15}>{b.label} <tspan className={styles.segValue}>{formatCalc(v(b))}</tspan></text>
+          <text className={styles.segLabel} x={Math.min(x(from) + 2, width - pad - 60)} y={barY + barH + 15 + (i % 2) * 14}>{b.label} <tspan className={styles.segValue}>{formatCalc(v(b))}</tspan></text>
         </g>)}
         {over ? <rect className={styles.overflow} x={x(limit)} y={barY} width={Math.max(0, x(total) - x(limit))} height={barH} rx={4} /> : null}
         {c.limit ? <g className={styles.mark} data-on={seen(c.limit.row) || undefined} data-now={now(c.limit.row) || undefined}>
-          <line className={styles.limitLine} x1={x(limit)} x2={x(limit)} y1={barY - 26} y2={barY + barH + 6} />
-          <g transform={`translate(${Math.min(Math.max(pad, x(limit) - tagWidth(`${c.limit.label} ${unit(limit)}`) / 2), width - pad - tagWidth(`${c.limit.label} ${unit(limit)}`))},${barY - 36})`}>
-            <rect className={styles.tag} data-tone="work" width={tagWidth(`${c.limit.label} ${unit(limit)}`)} height={18} y={-9} rx={6} />
-            <text className={styles.tagText} x={7} y={4}>{c.limit.label} {unit(limit)}</text>
+          <line className={styles.limitLine} x1={x(limit)} x2={x(limit)} y1={barY - 14} y2={barY + barH + 4} />
+          <g transform={`translate(${Math.min(Math.max(pad, x(limit) - tagWidth(limitTag) / 2), width - pad - tagWidth(limitTag))},${barY - 24})`}>
+            <rect className={styles.tag} data-tone="work" width={tagWidth(limitTag)} height={18} y={-9} rx={6} />
+            <text className={styles.tagText} x={7} y={4}>{limitTag}</text>
           </g>
         </g> : null}
-        <text className={styles.chartNote} x={pad} y={22}>{unit(total)} in all</text>
       </svg>
     </div>;
   }
 
-  const rowH = Math.min(58, (height - 26) / c.bars.length), barH = 12;
+  // label left and value right above each bar, so long values never run off the end
+  const head = c.title ? 26 : 8, foot = c.note ? 24 : 6;
+  const rowH = (height - head - foot) / c.bars.length, barH = rowH >= 38 ? 10 : 7;
   return <div ref={ref} className={styles.chart}>
-    <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={c.bars.filter((b) => seen(b.row)).map((b) => `${b.label}: ${unit(v(b))}`).join("; ")}>
+    <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`${c.title ? `${c.title}: ` : ""}${c.bars.filter((b) => seen(b.row)).map((b) => `${b.label} ${unit(v(b))}`).join("; ")}`}>
+      {c.title ? <text className={styles.chartNote} x={pad} y={18}>{c.title}</text> : null}
       {c.bars.map((b, i) => {
-        const y0 = 16 + i * rowH + (rowH - barH - 16) / 2 + 14;
+        const y0 = head + i * rowH + rowH / 2 + 4;
         return <g key={b.row} className={styles.mark} data-on={seen(b.row) || undefined} data-now={now(b.row) || undefined}>
-          <text className={styles.barLabel} x={pad} y={y0 - 6}>{b.label}</text>
-          <rect className={styles.track} x={pad} y={y0} width={w} height={barH} rx={4} />
-          <rect className={styles.seg} data-shade={0} data-tone={b.tone} x={pad} y={y0} width={Math.max(2, x(v(b)) - pad)} height={barH} rx={4} />
-          <text className={styles.barValue} x={x(v(b)) + 8} y={y0 + 10}>{unit(v(b))}</text>
+          <text className={styles.barLabel} x={pad} y={y0 - 5}>{b.label}</text>
+          <text className={styles.barValue} x={width - pad} y={y0 - 5} textAnchor="end">{unit(v(b))}</text>
+          <rect className={styles.track} x={pad} y={y0} width={w} height={barH} rx={barH / 2} />
+          <rect className={styles.seg} data-shade={0} data-tone={b.tone} x={pad} y={y0} width={Math.max(2, x(v(b)) - pad)} height={barH} rx={barH / 2} />
         </g>;
       })}
-      {c.scale === "log" ? <text className={styles.chartNote} x={width - pad} y={height - 8} textAnchor="end">log scale: each step ×10</text> : null}
+      {c.note ? <text className={styles.chartNote} data-on={seen(c.note.row) || undefined} x={width - pad} y={height - 9} textAnchor="end">≈ {formatCalc(values[c.note.row])} {c.note.unit}</text> : null}
     </svg>
   </div>;
 }
@@ -242,8 +258,8 @@ function Fleet({ scene, c, values, inputs, step }: { scene: CalcScene; c: FleetC
       })}
       <g className={styles.mark} data-on="" data-now={now(c.count) || undefined}>
         <line className={styles.limitLine} x1={pad} x2={width - pad} y1={y(target)} y2={y(target)} />
-        <text className={styles.chartNote} x={width - pad} y={y(target) - 6} textAnchor="end">{formatCalc(target, "percent")} target</text>
-        <text className={styles.axisText} x={pad} y={top - 4}>tested max {formatCalc(tested)}/s</text>
+        <text className={styles.axisText} x={pad} y={top - 6}>tested max {formatCalc(tested)}/s</text>
+        <text className={styles.chartNote} data-tone="work" x={width - pad} y={top - 6} textAnchor="end">- - {formatCalc(target, "percent")} target</text>
       </g>
       <g transform={`translate(${pad},18)`}>
         <rect className={styles.tag} data-tone={hot ? "hot" : undefined} width={tagWidth(note)} height={20} y={-10} rx={7} />
@@ -268,13 +284,25 @@ export function CalcBoard({ scene, step, inputs, setInput }: {
   const reach = (row: string) => { const i = scene.steps.findIndex((s) => s.focus.includes(row)); return i < 0 ? 0 : i; };
   // a step's own rows open; a tapped row stays open until another is tapped or the step moves on
   useEffect(() => { setOpened(null); }, [step]);
+  // on a short screen the working scrolls: bring the step's rows into view (inside the list, never the page)
+  const ledger = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const list = ledger.current, first = list?.querySelector<HTMLElement>('[data-state="now"]');
+    if (!list || !first || list.scrollHeight <= list.clientHeight) return;
+    const id = window.setTimeout(() => {
+      const top = first.offsetTop - list.offsetTop, last = [...list.querySelectorAll<HTMLElement>('[data-state="now"]')].pop() ?? first;
+      const bottom = last.offsetTop - list.offsetTop + last.offsetHeight;
+      if (top < list.scrollTop || bottom > list.scrollTop + list.clientHeight) list.scrollTo({ top: Math.max(0, Math.min(top - 6, bottom - list.clientHeight + 6)), behavior: reducedMotion() ? "auto" : "smooth" });
+    }, 420);
+    return () => window.clearTimeout(id);
+  }, [step]);
   const toneOf = (row: CalcRow) => (typeof row.tone === "function" ? row.tone(values) : row.tone);
 
   return <div className={styles.board} data-kind="calc" data-overview={step < 0 || undefined}>
     {scene.chart.kind === "day" ? <DayChart scene={scene} c={scene.chart} values={shown} step={step} />
       : scene.chart.kind === "bars" ? <Bars scene={scene} c={scene.chart} values={shown} step={step} />
       : <Fleet scene={scene} c={scene.chart} values={shown} inputs={inputs} step={step} />}
-    <div className={styles.ledger} role="list" aria-label="The working">
+    <div ref={ledger} className={styles.ledger} role="list" aria-label="The working">
       {scene.rows.map((row) => {
         const input = row.input ? scene.inputs.find((i) => i.id === row.input) : undefined;
         const now = focus.includes(row.id);
@@ -282,7 +310,7 @@ export function CalcBoard({ scene, step, inputs, setInput }: {
         const open = !!input && (now || opened === row.id);
         const index = input ? Math.max(0, input.ladder.indexOf(inputs[input.id])) : 0;
         const sliderId = `${scene.id}-${row.id}`;
-        return <div key={row.id} role="listitem" className={styles.row} data-state={state} data-open={open || undefined} data-aside={row.aside || undefined} data-tone={toneOf(row)}>
+        return <div key={row.id} role="listitem" className={styles.row} data-state={state} data-open={open || undefined} data-aside={row.aside || undefined} data-tone={state === "later" ? undefined : toneOf(row)}>
           <span className={styles.op} aria-hidden="true">{row.op}</span>
           {input
             ? <button type="button" className={styles.rowHead} aria-expanded={open} aria-controls={sliderId} onClick={() => setOpened(open && !now ? null : row.id)}>

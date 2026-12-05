@@ -23,7 +23,7 @@ export const estimateWorkloadStage: CalcScene = {
   chart: {
     kind: "bars",
     unit: "",
-    scale: "log",
+    title: "To scale",
     bars: [
       { row: "acct", label: "Registered accounts" },
       { row: "dau", label: "Active today" },
