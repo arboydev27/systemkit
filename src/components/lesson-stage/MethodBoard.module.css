@@ -147,7 +147,7 @@ button.rowHead:focus-visible { outline: 2px solid var(--accent); outline-offset:
   .option { padding: 9px 11px; }
   .optionLabel { font-size: 13.5px; }
   .note { font-size: 12px; }
-  .sheet { flex: 1 1 0; grid-template-rows: none; grid-auto-rows: minmax(min-content, auto); align-content: start; }
+  .sheet { flex: 1 1 0; grid-template-rows: none; grid-auto-rows: auto; }
   .lane { padding: 9px 9px 8px; gap: 6px; }
   .laneLabel { font-size: 9.5px; }
   .cards { display: flex; flex-wrap: wrap; gap: 4px; }
@@ -166,7 +166,7 @@ button.rowHead:focus-visible { outline: 2px solid var(--accent); outline-offset:
   .row[data-state="now"] .rowValue b { font-size: 16px; }
 }
 /* a short phone: the rail's labels go and the rows tighten */
-@container (max-height: 520px) {
+@container (max-height: 480px) {
   .row { padding-block: 3px; }
   .chart { min-height: 116px; }
   .railWrap { display: none; }
