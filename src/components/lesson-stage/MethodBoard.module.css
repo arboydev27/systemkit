@@ -61,6 +61,10 @@ button.option:active { transform: scale(.985); }
 .lane { display: flex; flex-direction: column; gap: 8px; min-height: 0; padding: 12px 12px 10px; background: var(--surface); }
 .laneLabel { display: flex; justify-content: space-between; margin: 0; color: var(--muted); font-size: 10.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
 .laneCount { color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.laneHint { margin-left: 7px; color: var(--muted); font-weight: 650; letter-spacing: .02em; text-transform: none; }
+.cardNumber { display: inline-block; min-width: 14px; margin-right: 6px; color: var(--muted); font-size: 11px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.card[data-struck] { border-color: var(--line); background: transparent; color: var(--muted); animation: none; }
+.card[data-struck] s { text-decoration-thickness: 1.5px; text-decoration-color: var(--control-border); }
 .cards { display: grid; align-content: start; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .card { position: relative; padding: 7px 10px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface-soft); color: var(--ink); font-size: 12.5px; font-weight: 650; line-height: 1.3; animation: rise .45s var(--fluid) both; }
 .card[data-new] { border-color: var(--line-strong); background: var(--accent-tint); animation: rise .5s var(--fluid) both, settle 1.4s ease-out .3s both; }

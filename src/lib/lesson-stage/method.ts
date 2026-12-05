@@ -17,9 +17,22 @@ export type MethodStep = {
 // ---- decision flow ----
 
 /** A lane of the sheet the flow fills in. */
-export type FlowLane = { id: string; label: string };
+export type FlowLane = {
+  id: string;
+  label: string;
+  /** A few words under the label, such as a time or whose request it is. */
+  hint?: string;
+  /** Number the cards, for a lane that is a sequence (a request traced step by step). */
+  ordered?: boolean;
+};
 /** A card the step writes onto the sheet; `open` marks something still to confirm. */
-export type FlowCard = { lane: string; text: string; open?: boolean };
+export type FlowCard = {
+  lane: string;
+  text: string;
+  open?: boolean;
+  /** The text of an earlier card in the same lane that this one replaces: that card stays, struck through. */
+  strikes?: string;
+};
 export type FlowOption = {
   label: string;
   /** What choosing it decides, in a few words. */
@@ -88,12 +101,15 @@ export function isMethodScene(value: unknown): value is MethodScene {
 // ---- state ----
 
 /** The sheet after steps 0..step with the learner's choices (unchosen moves take their first option). */
-export function flowCardsAt(scene: FlowScene, step: number, choices: Record<number, number>): (FlowCard & { from: number })[] {
-  const cards: (FlowCard & { from: number })[] = [];
+export function flowCardsAt(scene: FlowScene, step: number, choices: Record<number, number>): (FlowCard & { from: number; struck?: boolean })[] {
+  const cards: (FlowCard & { from: number; struck?: boolean })[] = [];
   for (let i = 0; i <= step && i < scene.steps.length; i++) {
     const move = scene.steps[i];
     const option = move.options[Math.min(choices[i] ?? 0, move.options.length - 1)];
-    for (const c of [...(move.cards ?? []), ...(option.cards ?? [])]) cards.push({ ...c, from: i });
+    for (const c of [...(move.cards ?? []), ...(option.cards ?? [])]) {
+      if (c.strikes) for (const old of cards) if (old.lane === c.lane && old.text === c.strikes) old.struck = true;
+      cards.push({ ...c, from: i });
+    }
   }
   return cards;
 }
@@ -148,7 +164,7 @@ export function formatCalc(n: number, format: CalcInput["format"] = "count", sho
 
 // ---- checks ----
 
-export const METHOD_LIMITS = { minSteps: 3, maxSteps: 8, titleChars: 44, shortChars: 18, textWords: 60, askChars: 64, optionChars: 34, noteChars: 60, cardChars: 30, lanes: 4, cardsPerLane: 5, inputs: 7, rows: 9, labelChars: 26, moveChars: 14 } as const;
+export const METHOD_LIMITS = { minSteps: 3, maxSteps: 8, titleChars: 44, shortChars: 18, textWords: 60, askChars: 64, optionChars: 34, noteChars: 60, cardChars: 30, lanes: 4, cardsPerLane: 5, inputs: 7, rows: 9, labelChars: 26, moveChars: 14, hintChars: 24 } as const;
 
 export function validateMethodScene(scene: MethodScene): string[] {
   const problems: string[] = [];
@@ -166,6 +182,7 @@ export function validateMethodScene(scene: MethodScene): string[] {
     const lanes = new Set(scene.lanes.map((l) => l.id));
     if (scene.lanes.length < 2 || scene.lanes.length > L.lanes) where(`has ${scene.lanes.length} lanes, keep 2-${L.lanes}`);
     if (!(scene.rail.current >= 0 && scene.rail.current < scene.rail.moves.length)) where("rail.current is outside the moves");
+    for (const l of scene.lanes) if ((l.hint ?? "").length > L.hintChars) where(`lane "${l.id}" hint is longer than ${L.hintChars} characters`);
     for (const m of scene.rail.moves) if (m.length > L.moveChars) where(`rail move "${m}" is longer than ${L.moveChars} characters`);
     const card = (c: FlowCard, at: string) => {
       if (!lanes.has(c.lane)) where(`${at} card "${c.text}" names unknown lane "${c.lane}"`);

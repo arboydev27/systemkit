@@ -60,14 +60,18 @@ export function FlowBoard({ scene, step, choices, choose }: {
         {scene.lanes.map((lane) => {
           const mine = cards.filter((c) => c.lane === lane.id);
           return <div key={lane.id} className={styles.lane} data-lane={lane.id}>
-            <p className={styles.laneLabel}>{lane.label}<span className={styles.laneCount}>{mine.length || ""}</span></p>
-            <ul className={styles.cards}>
-              {mine.length ? mine.map((c) => <li
+            <p className={styles.laneLabel}>
+              <span>{lane.label}{lane.hint ? <span className={styles.laneHint}>{lane.hint}</span> : null}</span>
+              <span className={styles.laneCount}>{mine.length || ""}</span>
+            </p>
+            <ul className={styles.cards} data-ordered={lane.ordered || undefined}>
+              {mine.length ? mine.map((c, k) => <li
                 key={`${c.from}-${c.text}`}
                 className={styles.card}
                 data-new={!overview && c.from === step ? "" : undefined}
                 data-open={c.open || undefined}
-              >{c.text}{c.open ? <span className={styles.srOnly}> (to confirm)</span> : null}</li>)
+                data-struck={c.struck || undefined}
+              >{lane.ordered ? <span className={styles.cardNumber} aria-hidden="true">{k + 1}</span> : null}{c.struck ? <s>{c.text}</s> : c.text}{c.open ? <span className={styles.srOnly}> (to confirm)</span> : null}{c.struck ? <span className={styles.srOnly}> (replaced)</span> : null}</li>)
                 : <li className={styles.empty} aria-label="Nothing yet" />}
             </ul>
           </div>;
