@@ -93,7 +93,8 @@ export const txSerializableStage: StageScene = {
       events: [
         { type: "span", id: "deadlock", end: true, t: 4.5 },
         { type: "span", id: "lockB", end: true, with: true },
-        { type: "packet", path: ["db", "b"], label: "abort", kind: "hot", with: true, dur: 1.25 },
+        // the abort resolves the deadlock (orange above), so ink, as cs-2pc’s abort
+        { type: "packet", path: ["db", "b"], label: "abort", with: true, dur: 1.25 },
         { type: "packet", path: ["a", "db"], label: "COMMIT", t: 4.75, dur: 1.25 },
         { type: "mark", node: "db", text: "99 → 100", tone: "work", dur: 0 },
         { type: "span", id: "lockA", end: true, with: true },
@@ -131,7 +132,8 @@ export const txSerializableStage: StageScene = {
         { type: "packet", path: ["b", "db"], label: "COMMIT", with: true },
         { type: "mark", node: "db", text: "99 → 100", tone: "work", dur: 0 },
         { type: "span", id: "snapA", end: true, with: true },
-        { type: "packet", path: ["db", "b"], label: "abort 40001", kind: "hot", with: true },
+        // SSI refusing the conflict on purpose, so ink
+        { type: "packet", path: ["db", "b"], label: "abort 40001", with: true },
         { type: "span", id: "snapB", end: true },
       ],
     },

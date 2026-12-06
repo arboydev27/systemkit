@@ -167,7 +167,7 @@ export const youtubeOperationsStage: StageScene = {
       focus: ["viewer", "license"],
       frame: ["license", "viewer", "edge", "storage"],
       facts: [["DRM", "licensed players only"], ["Watermark", "traces a leak"]],
-      metrics: { status: "—" },
+      metrics: { status: "licensed" },
       changes: ["+ License server", "+ DRM license", "+ Watermark on the copy"],
       events: [
         { type: "show", nodes: ["license"] },

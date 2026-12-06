@@ -172,7 +172,7 @@ export const csRaftStage: StageScene = {
       text: "Say N4 and N5 crash. N1, N2 and N3 are still three of five, so entry 43 commits, paying what every write pays: a majority round trip and a disk flush. A sixth node would add no tolerance, as the majority rises to four.",
       focus: ["n1", "n2", "n3"],
       metrics: { stored: { n: 3, unit: " of 5" } },
-      facts: [["5 or 6 nodes", "survive 2 failures"], ["3 nodes", "survive 1"], ["Elections", "writes pause ~1 s"]],
+      facts: [["5 or 6 nodes", "survive 2 failures"], ["3 nodes", "survive 1"], ["Elections", "writes pause about 1 s"]],
       changes: ["+ N4 and N5 down", "+ Entry 43 committed"],
       events: [
         { type: "rewind" },

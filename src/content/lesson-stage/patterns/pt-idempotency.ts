@@ -150,7 +150,8 @@ export const ptIdempotencyStage: StageScene = {
         { type: "packet", path: ["client", "api"], label: "POST $400 · 7f3a" },
         { type: "packet", path: ["api", "db"], label: "INSERT 7f3a" },
         { type: "packet", path: ["db", "api"], label: "hash differs", kind: "response" },
-        { type: "packet", path: ["api", "client"], label: "rejected: mismatch", kind: "hot" },
+        // the key check doing its job, so ink, as pt-backpressure’s queue-full error
+        { type: "packet", path: ["api", "client"], label: "rejected: mismatch" },
       ],
     },
   ],

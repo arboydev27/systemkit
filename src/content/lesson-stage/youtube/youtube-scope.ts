@@ -19,7 +19,7 @@ export const youtubeScopeStage: StageScene = {
   // On a phone the rows read Creators | Viewers, Video storage | CDN edge, Transcoder. In the last step the pipeline
   // sinks away and the Managed service stands alone between the two jobs, at [1, 0]: on a phone, one part under them.
   nodes: [
-    { id: "creators", role: "client", label: "Creators", detail: "2% upload daily", at: [0, -1], opts: { many: true } },
+    { id: "creators", role: "crowd", label: "Creators", detail: "2% upload daily", at: [0, -1] },
     { id: "viewers", role: "crowd", label: "Viewers", detail: "8M a day", at: [0, 1] },
     { id: "storage", role: "storage", label: "Video storage", detail: "originals", at: [1, -1] },
     { id: "edge", role: "cdn", label: "CDN edge", detail: "near viewers", at: [1, 1] },
