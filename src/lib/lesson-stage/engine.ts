@@ -691,6 +691,7 @@ export function createStage(host: HTMLElement, scene: StageScene, options: Stage
     for (const f of figs) f.clear();
     for (const g of [gTrails, gStreamTrails, gPackets, gNotes, gDots, gRings]) g.innerHTML = "";
     resting = [];
+    restingPills = [];
     overlays.clear();
     for (const stop of streams) stop();
     streams.clear();
@@ -812,6 +813,8 @@ export function createStage(host: HTMLElement, scene: StageScene, options: Stage
   }
   // Messages resting on the stage (reduced motion), so the next one rests clear of them.
   let resting: Rect[] = [];
+  // and the pills themselves, in the order they came to rest, so a settled step can lay them out again (improveResting)
+  let restingPills: { e: PacketEvent; pk: ReturnType<typeof packet>; box: Rect }[] = [];
   function placePacket(e: PacketEvent, lossOnly = false) {
     if (lossOnly && !e.lost) return;
     // Reduced motion: the route is drawn and the message rests short of where it arrives.
@@ -836,9 +839,56 @@ export function createStage(host: HTMLElement, scene: StageScene, options: Stage
       if (c < least - 1) { least = c; d = t; }
       if (c === 0) break;
     }
-    resting.push(pillBox(rt, d, e.label, kind));
+    const box = pillBox(rt, d, e.label, kind);
+    resting.push(box);
+    restingPills.push({ e, pk, box });
     const end = at(rt, d);
     pk.o.x = end.x; pk.o.y = end.y; pk.o.place(ov());
+  }
+  /** Reduced motion, once a step has settled: the messages above each found a place clear of the two parts they join and
+   * the messages before them, so one can still rest on a neighbour's note or load pill, or a third and fourth pile onto the
+   * first two on a short link. Lay the step's messages out again, in order, clear of every part's words and each other
+   * (covering a part's drawing costs least, its tag more, a pill most), back along the whole hop if need be, and keep that
+   * only if it hides strictly fewer pills and none that weren't hidden already. */
+  function improveResting() {
+    if (!reduce || restingPills.length < 1) return;
+    const area = (a: Rect, r: Rect) => Math.max(0, Math.min(a.x1, r.x1) - Math.max(a.x0, r.x0)) * Math.max(0, Math.min(a.y1, r.y1) - Math.max(a.y0, r.y0));
+    const hides = (a: Rect, r: Rect) => area(a, r) > 0.25 * Math.min((a.x1 - a.x0) * (a.y1 - a.y0), (r.x1 - r.x0) * (r.y1 - r.y0));
+    const shown = ids.filter((id) => model.nodes[id].visible && pos[id]);
+    const boxesOf = new Map(shown.map((id) => [id, partBoxes(id)]));
+    // the words on stage a message can hide: load pills and the step's notes (a tag it may graze)
+    const words = shown.flatMap((id) => boxesOf.get(id)!.slice(2).map((r, k) => ({ key: `${id}:${k}`, r })));
+    const weighted = shown.flatMap((id) => boxesOf.get(id)!.map((r, k) => ({ r, w: k === 0 ? 1 : k === 1 ? 2 : 8 })));
+    const pairs = (boxes: Rect[]) => {
+      const out = new Set<string>();
+      boxes.forEach((b, i) => {
+        for (const w of words) if (hides(b, w.r)) out.add(`${i}|${w.key}`);
+        for (let j = i + 1; j < boxes.length; j++) if (hides(b, boxes[j])) out.add(`${i}|${j}`);
+      });
+      return out;
+    };
+    // a pill's own box, without the margin it keeps from others
+    const bare = (b: Rect): Rect => ({ x0: b.x0 + 4, y0: b.y0 + 3, x1: b.x1 - 4, y1: b.y1 - 3 });
+    const now = pairs(restingPills.map((p) => bare(p.box)));
+    if (!now.size) return;
+    const placed: Rect[] = [], spots: Point[] = [];
+    for (const { e } of restingPills) {
+      const kind = e.kind ?? "request", to = e.path[e.path.length - 1], rt = hop(e.path[e.path.length - 2], to);
+      const near = Math.min(rt.total * 0.7, clearOf(rt, to, e.label, kind, true));
+      const cost = (b: Rect) => weighted.reduce((sum, { r, w }) => sum + w * area(b, r), 0) + placed.reduce((sum, r) => sum + 8 * area(b, r), 0);
+      let d = near, least = Infinity;
+      for (let t = near; t > rt.total * 0.08; t -= 3) {
+        const c = cost(pillBox(rt, t, e.label, kind));
+        if (c < least - 1) { least = c; d = t; }
+        if (c === 0) break;
+      }
+      placed.push(pillBox(rt, d, e.label, kind));
+      spots.push(at(rt, d));
+    }
+    const next = pairs(placed.map(bare));
+    if (next.size >= now.size || [...next].some((k) => !now.has(k))) return;
+    restingPills.forEach((p, i) => { p.box = placed[i]; p.pk.o.x = spots[i].x; p.pk.o.y = spots[i].y; p.pk.o.place(ov()); });
+    resting = [...placed];
   }
   function startStream(e: StreamEvent) {
     for (const stop of streams) stop();
@@ -961,6 +1011,7 @@ export function createStage(host: HTMLElement, scene: StageScene, options: Stage
       clearTransient();
       settleExtras(i);
     }
+    improveResting();
     report();
   }
   // Long enough to read the step and what it changed while watching it: about 240 words a minute.
@@ -1052,6 +1103,7 @@ export function createStage(host: HTMLElement, scene: StageScene, options: Stage
       // the instant transition has put the parts in place: judge again which lie outside the frame (a layout switch moves them)
       setView(view);
       settleExtras(i);
+      improveResting();
       report();
     },
     resize() {
