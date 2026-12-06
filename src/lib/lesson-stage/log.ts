@@ -203,10 +203,13 @@ export const logFigure: FigureFactory = (ctx) => {
       const row = rowParts(node, m);
       let y = Math.max(...row.map((id) => at(id).y + BASE / 2 + PH - 4 - 6 * s + tagH(m.nodes[id]) * s)) + 7 * s;
       for (const id of mates) { if (id === node) break; y += ((others?.h(id) ?? plan(id, m).h) + MATE_GAP) * s; }
-      const xs = row.map((id) => at(id).x), cx = (Math.min(...xs) + Math.max(...xs)) / 2;
       // stacked strips line up on the left, their names in one column
       const L = Math.max(...mates.map((id) => leftOf(cfgOf(id)))), R = Math.max(...mates.map((id) => rightOf(cfgOf(id))));
-      return { x: cx - ((L + R) / 2) * s + L * s, y };
+      // strips shared by a row centre under the row; a lone strip as near under its own part as it can while staying
+      // within the row's span, so the picture grows no wider (a strip wider than the span stays centred under the row)
+      const xs = row.map((id) => at(id).x), x0 = Math.min(...xs), x1 = Math.max(...xs), half = ((L + R) / 2) * s;
+      const cx = mates.length > 1 || 2 * half >= x1 - x0 ? (x0 + x1) / 2 : Math.min(x1 - half, Math.max(x0 + half, at(node).x));
+      return { x: cx - half + L * s, y };
     }
     if (side === "below") {
       const tagBottom = p.y + BASE / 2 + PH - 4 - 6 * s + tagH(n) * s;
