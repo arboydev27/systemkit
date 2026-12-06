@@ -127,7 +127,8 @@ export const txReadCommittedStage: StageScene = {
         // T2 reads once the commit has landed, and T3’s update applies once that read’s reply is home
         { type: "packet", path: ["t2", "ana"], label: "read" },
         { type: "packet", path: ["ana", "t2"], label: "150", kind: "response" },
-        { type: "mark", node: "ana", text: "150 → 130", tone: "work" },
+        // the row's new value alone: "150 → 130" was wide enough that on a 390 phone its pill reached across T1's rail
+        { type: "mark", node: "ana", text: "130", tone: "work" },
         { type: "mark", node: "t3", text: "commit 130", tone: "work", with: true },
       ],
     },

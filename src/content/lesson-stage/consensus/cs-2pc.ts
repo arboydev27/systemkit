@@ -168,7 +168,7 @@ export const cs2pcStage: StageScene = {
       title: "Use a tested service, or your database",
       short: "Pick a service",
       text: "Don’t write your own consensus: etcd and ZooKeeper package it. Seats DB takes its primary’s lease from etcd, stored on a majority like every write, so keep etcd to leaders, locks and configuration, not business data or heavy traffic. A Postgres leases table can be enough.",
-      metrics: { votes: "—", seat: "—", decision: "—" },
+      metrics: { votes: "majority", seat: "sold", decision: "lease granted" },
       focus: ["seats", "etcd"],
       facts: [["Use for", "leader, lock, config"], ["Not for", "business data, heavy traffic"], ["Already on Postgres", "a leases table"]],
       changes: ["+ etcd", "+ Lease for Seats DB’s primary", "~ Small data only"],

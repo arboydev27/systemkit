@@ -102,6 +102,8 @@ export const osAvailabilityStage: StageScene = {
       short: "Point in time",
       text: "Point-in-time recovery starts a separate Restored copy from the 00:00 backup, replays the archive through 13:58 and stops at the line before the 14:00 DELETE. The invoices are back on the copy, and their rows can be copied back.",
       focus: ["backups", "restore"],
+      // framed with the App server, so a phone doesn't push it just past the top and leave its faded tag under the chips
+      frame: ["web", "primary", "standby", "backups", "restore"],
       facts: [["Start from", "00:00 backup"], ["Replay", "09:30 to 13:58"], ["Stop before", "14:00 DELETE"]],
       changes: ["+ Restored copy, separate instance", "+ Log replayed through 13:58", "~ Invoices back on the copy"],
       events: [
