@@ -14,6 +14,8 @@
 .label { fill: var(--ink); font-size: 12px; font-weight: 720; letter-spacing: -.005em; transition: fill .3s; }
 .thin .label { fill: var(--muted); font-weight: 650; }
 .offset { fill: var(--muted); font: 600 10px ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums; }
+/* a phone draws its labels small, so there an offset is set as large as the record it numbers (10.5px) */
+.phone .offset { font-size: 10.5px; }
 .ellipsis { fill: var(--muted); font: 700 12px ui-monospace, SFMono-Regular, Menlo, monospace; }
 
 /* a record: a tile standing on the tray */
