@@ -499,6 +499,8 @@ export function createStage(host: HTMLElement, scene: StageScene, options: Stage
     }
     for (const id of ids) pos[id] = goal[id];
     if (moves.length) ringChanged();
+    // a figure drawn with its parts (a timeline's rails) renders as they arrive, the rest once they have landed
+    const early = figs.filter((f) => f.withParts).map((f) => f.render(model, tk, false));
     if (enters.length) {
       enters.sort((a, b) => goal[a].y - goal[b].y || goal[a].x - goal[b].x);
       for (const id of enters) { Object.assign(shown[id], { visible: true, op: 0, lift: 70, sink: 0 }); placeNode(id); }
@@ -518,7 +520,8 @@ export function createStage(host: HTMLElement, scene: StageScene, options: Stage
     const fresh = linkEls.filter((L) => linkWanted(L) && L.drawn < 1);
     await Promise.all([
       ...fresh.map((L, i) => after(i * T.linkStagger, tk).then(() => tween(T.draw, tk, (p) => { L.drawn = Math.max(0.001, easeInOut(p)); updateLinks(); }))),
-      ...figs.map((f) => f.render(model, tk, false)),
+      ...early,
+      ...figs.filter((f) => !f.withParts).map((f) => f.render(model, tk, false)),
     ]);
     updateLinks();
   }

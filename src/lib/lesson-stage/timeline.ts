@@ -577,6 +577,8 @@ export const timelineFigure: FigureFactory = (ctx) => {
       return layoutBox(geometry(), labelScale(k, ctx.labelScale(k)), ctx.labelScale(k));
     },
     render,
+    // a lifeline's rail comes with its head, not after it has landed
+    withParts: true,
     async play(e, _before, after, tk) {
       const m = canonical(e) ?? after;
       const tl = m.timeline;
