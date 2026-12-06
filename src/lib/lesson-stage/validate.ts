@@ -76,7 +76,10 @@ export function validateScene(scene: StageScene): string[] {
     else if (layout !== "timeline") problems.push(where(`metric "${m.id}" derives a clock without a timeline`));
   }
   const linked = (a: string, b: string) => scene.links.some((l) => (l.from === a && l.to === b) || (l.from === b && l.to === a));
-  for (const l of scene.links) { node(l.from, "a link"); node(l.to, "a link"); if (l.unless) node(l.unless, "a link"); }
+  for (const l of scene.links) {
+    node(l.from, "a link"); node(l.to, "a link"); if (l.unless) node(l.unless, "a link");
+    if (l.appear !== undefined && !(Number.isInteger(l.appear) && l.appear >= 1 && l.appear < scene.steps.length)) problems.push(where(`link ${l.from}–${l.to} appears at step ${l.appear}, which isn't a later step`));
+  }
   const metricIds = new Set((scene.metrics ?? []).map((m) => m.id));
   if (!scene.intro.trim()) problems.push(where("intro is empty"));
   if (scene.steps.length < STAGE_LIMITS.minSteps || scene.steps.length > STAGE_LIMITS.maxSteps) problems.push(where(`has ${scene.steps.length} steps, needs ${STAGE_LIMITS.minSteps}-${STAGE_LIMITS.maxSteps}`));
@@ -124,6 +127,8 @@ export function validateScene(scene: StageScene): string[] {
         Object.keys(e.at ?? {}).forEach((id) => node(id, at));
       } else if (e.type === "hide") {
         e.nodes.forEach((id) => { node(id, at); visible.delete(id); });
+      } else if (e.type === "link") {
+        for (const [a, b] of e.links) if (!scene.links.some((l) => l.from === a && l.to === b)) problems.push(where(`${at} draws ${a}–${b}, which isn't one of the links`));
       } else if (e.type === "move") {
         Object.keys(e.at).forEach((id) => node(id, at));
       } else if (e.type === "token") {
@@ -198,7 +203,7 @@ export function validateScene(scene: StageScene): string[] {
       if (!metricIds.has(id)) problems.push(where(`${context} sets unknown metric "${id}"`));
       else if (metricKinds.get(id)?.derive) problems.push(where(`${context} sets metric "${id}", which the stage works out itself`));
     }
-    for (const c of step.changes ?? []) if (!SIGNS.has(c[0]) || c[1] !== " ") problems.push(where(`${context} change "${c}" must start with "+ ", "− " or "~ "`));
+    for (const c of [...(step.changes ?? []), ...(step.control?.options ?? []).flatMap((o) => o.changes ?? [])]) if (!SIGNS.has(c[0]) || c[1] !== " ") problems.push(where(`${context} change "${c}" must start with "+ ", "− " or "~ "`));
     checkEvents(step.events, context);
     if (step.control) {
       if (step.control.options.length < 2) problems.push(where(`${context} control needs at least two options`));

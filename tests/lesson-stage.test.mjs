@@ -57,6 +57,12 @@ test("a step's control option decides its events and numbers", () => {
 test("numbers format with separators and units", () => {
   assert.equal(formatMetric({ n: 10000, unit: "/s" }), "10,000/s");
   assert.equal(formatMetric(3), "3");
+  // a prefix, kept decimals, and words with a tone
+  assert.equal(formatMetric({ n: 250, prefix: "$", tone: "hot" }), "$250");
+  assert.equal(formatMetric({ n: 47.5, unit: "%", decimals: 1 }), "47.5%");
+  assert.equal(formatMetric({ n: 47.5, unit: "%", decimals: 1 }, 12.04), "12.0%");
+  assert.equal(formatMetric({ n: 1200.5, decimals: 1 }), "1,200.5");
+  assert.equal(formatMetric({ text: "expired", tone: "hot" }), "expired");
   assert.equal(formatMetric("3 / 4"), "3 / 4");
   assert.equal(formatMetric(undefined), "—");
   assert.equal(formatMetric({ n: 900, unit: " req/s" }, 450.4), "450 req/s");
@@ -75,3 +81,21 @@ test("the validator catches broken references and long words", () => {
 });
 
 // Every staged scene in every chapter is validated and played through in lesson-stage-wiring.test.mjs.
+
+test("a link with appear waits for its step, and an option that shows a part keeps it from the other options", () => {
+  const scene = {
+    id: "t", intro: "", nodes: [{ id: "a", role: "web", label: "A", at: [0, 0] }, { id: "b", role: "web", label: "B", at: [1, 0] }, { id: "c", role: "web", label: "C", at: [2, 0], appear: 1 }],
+    links: [{ from: "a", to: "b", appear: 1 }],
+    steps: [
+      { title: "one", short: "1", text: "", events: [] },
+      { title: "two", short: "2", text: "", events: [], control: { label: "x", options: [{ label: "with C", changes: ["+ C"], events: [{ type: "show", nodes: ["c"] }] }, { label: "without", events: [] }] } },
+    ],
+  };
+  assert.deepEqual(stateBefore(scene, 1).waiting, ["a>b"]);
+  assert.deepEqual(stateBefore(scene, 2).waiting, []);
+  assert.equal(stepEvents(scene, 1)[0].type, "link");
+  assert.equal(stateBefore(scene, 2, { 1: 0 }).nodes.c.visible, true);
+  assert.equal(stateBefore(scene, 2, { 1: 1 }).nodes.c.visible, false);
+  // a scene without either feature is unchanged
+  assert.equal(stateBefore({ ...scene, links: [{ from: "a", to: "b" }] }, 0).waiting, undefined);
+});

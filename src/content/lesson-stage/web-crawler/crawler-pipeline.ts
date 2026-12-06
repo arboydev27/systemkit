@@ -126,7 +126,7 @@ export const crawlerPipelineStage: StageScene = {
       short: "Crash",
       text: "Suppose instead the Fetch worker crashes after the page is stored and its links queued, but before the lease is complete. The URL isn’t silently lost: after 5 minutes the lease expires, and example.org/guide is eligible again.",
       focus: ["frontier", "fetcher"],
-      metrics: { lease: "expired" },
+      metrics: { lease: { text: "expired", tone: "hot" } },
       changes: ["− Fetch worker crashes before completing", "~ Lease expires after 5 minutes", "~ example.org/guide eligible again"],
       events: [
         { type: "state", node: "frontier", light: "on", readout: "leased · 5 min", opts: { mark: 0 } },

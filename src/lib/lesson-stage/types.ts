@@ -23,8 +23,9 @@ export type StageNode = {
   opts?: GlyphOptions;
 };
 
-/** A link drawn between two parts. `unless` hides it while that part is on the stage. */
-export type StageLink = { from: string; to: string; unless?: string };
+/** A link drawn between two parts. `unless` hides it while that part is on the stage; `appear` keeps it off until that
+ * step (a step index), when it draws in at the step's start, as a part with `appear` arrives. */
+export type StageLink = { from: string; to: string; unless?: string; appear?: number };
 
 /** request: ink; response and work: the labs' blue (work done); hot: the labs' orange (overload, failure); quiet: a muted reply such as a cache miss. */
 export type FlowKind = "request" | "response" | "work" | "hot" | "quiet";
@@ -81,6 +82,8 @@ export type StateEvent = Timing & {
 };
 export type ShowEvent = Timing & { type: "show"; nodes: string[]; at?: Record<string, Place> };
 export type HideEvent = Timing & { type: "hide"; nodes: string[] };
+/** Draws links that wait (a link with `appear` draws in by itself at its step; this draws one in mid-step). */
+export type LinkEvent = Timing & { type: "link"; links: [from: string, to: string][] };
 export type MoveEvent = Timing & { type: "move"; at: Record<string, Place> };
 export type PauseEvent = { type: "pause"; ms: number; with?: undefined; gap?: number };
 
@@ -185,9 +188,11 @@ export type RewindEvent = Timing & { type: "rewind" };
 export type RingEvent = TokenEvent | KeyEvent | ScatterEvent | WalkEvent | ArcEvent;
 export type LogEvent = AppendEvent | CursorEvent | ReadEvent | RollEvent | CompactEvent | FlushEvent | TruncateEvent | RecordEvent | BracketEvent;
 export type TimelineEvent = MarkEvent | SpanEvent | RewindEvent;
-export type StageEvent = PacketEvent | NoteEvent | StreamEvent | StateEvent | ShowEvent | HideEvent | MoveEvent | PauseEvent | RingEvent | LogEvent | TimelineEvent;
+export type StageEvent = PacketEvent | NoteEvent | StreamEvent | StateEvent | ShowEvent | HideEvent | LinkEvent | MoveEvent | PauseEvent | RingEvent | LogEvent | TimelineEvent;
 
-export type MetricValue = number | string | { n: number; unit?: string; tone?: Tone };
+/** A chip's value: a number, words, a number with a unit (and a `prefix` such as "$", and `decimals` to keep), or words
+ * with a tone. `tone` "hot" marks trouble and "work" a fit, for numbers and words alike. */
+export type MetricValue = number | string | { n: number; unit?: string; prefix?: string; decimals?: number; tone?: Tone } | { text: string; tone?: Tone };
 /** A number the stage works out itself instead of a step setting it: the share of the ring a part owns, the share that
  * changed owner during the step, how many records a cursor is behind the log's end, or the timeline's time so far. */
 export type MetricDerive = { share: string } | { moved: true } | { lag: [log: string, cursor: string] } | { clock: true };
@@ -195,7 +200,9 @@ export type StageMetric = { id: string; label: string; derive?: MetricDerive };
 
 export type StageControl = {
   label: string;
-  options: { label: string; metrics?: Record<string, MetricValue>; events: StageEvent[] }[];
+  /** Each option can say what it changed (`changes` replaces the step's own while it is picked). A part with `appear` at
+   * this step that an option shows arrives only with the options that show it. */
+  options: { label: string; metrics?: Record<string, MetricValue>; changes?: string[]; events: StageEvent[] }[];
 };
 
 export type StageStep = {
