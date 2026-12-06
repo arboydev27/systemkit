@@ -104,7 +104,7 @@ export const feedPublishStage: StageScene = {
       focus: ["author", "api", "posts", "queue", "inbox"],
       frame: ["author", "api", "posts", "queue", "fanout", "inbox"],
       facts: [["Commit, then enqueue", "post hidden"], ["Enqueue, then commit", "may point at nothing"]],
-      metrics: { posts: 2, entries: { n: 0, unit: " for 4418", tone: "hot" }, delay: "forever" },
+      metrics: { posts: 2, entries: { n: 0, unit: " for 4418", tone: "hot" }, delay: { text: "forever", tone: "hot" } },
       changes: ["+ Post 4418 stored", "− Its enqueue is lost", "~ 4418 reaches no inbox"],
       events: [
         { type: "state", nodes: ["fanout", "inbox"], light: "idle" },

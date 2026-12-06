@@ -28,7 +28,7 @@ export const txAcidStage: StageScene = {
       title: "A crash between two writes loses $50",
       short: "Two writes",
       text: "Moving $50 from Ana to Ben takes two writes, here sent as separate autocommit statements. The debit commits on its own, then the Transfer job crashes before the credit. Ana has $150 and Ben still $100: $50 has vanished.",
-      metrics: { ana: "$150", ben: "$100", total: "$250" },
+      metrics: { ana: "$150", ben: "$100", total: { n: 250, prefix: "$", tone: "hot" } },
       facts: [["Should be", "$300 in all"], ["Is", "$250"]],
       changes: ["~ Ana $200 → $150, committed alone", "− Ben’s credit, never sent", "− $50 of the $300"],
       events: [
@@ -112,7 +112,7 @@ export const txAcidStage: StageScene = {
       title: "Only declared rules are enforced",
       short: "Consistency",
       text: "The database enforces a check you declared: balances stay at or above zero. A bug now debits Ana $50 but credits Ben only $40. No declared rule breaks, so it commits and $10 is gone. Consistency is mostly your code’s job.",
-      metrics: { ana: "$100", ben: "$190", total: "$290" },
+      metrics: { ana: "$100", ben: "$190", total: { n: 290, prefix: "$", tone: "hot" } },
       facts: [["Declared", "balance ≥ 0"], ["Not declared", "money is conserved"]],
       changes: ["+ Ana −50, Ben +40 committed", "~ Every balance still ≥ 0", "− $10 of the $300"],
       events: [
@@ -132,7 +132,7 @@ export const txAcidStage: StageScene = {
       title: "A lost reply leaves the outcome unknown",
       short: "Lost reply",
       text: "With the bug fixed, the next transfer saves idempotency key 81, a unique ID, with its writes. Like every COMMIT, it waits for its flush, then commits, but the connection drops before the reply, so the job can’t tell whether it did.",
-      metrics: { ana: "$50", ben: "$240", total: "$290" },
+      metrics: { ana: "$50", ben: "$240", total: { n: 290, prefix: "$", tone: "hot" } },
       facts: [["In the WAL", "key 81 and commit"], ["Reply lost", "outcome unknown"]],
       changes: ["+ Next transfer, key 81", "− The reply to COMMIT", "~ Committed, but the job can’t tell"],
       // one plain message for the whole transaction, not appends from the job, so no request rests on the cable over
@@ -156,7 +156,7 @@ export const txAcidStage: StageScene = {
       title: "An idempotency key marks the repeat",
       short: "Idempotency key",
       text: "The job retries with the same key. The first attempt saved key 81 under a unique constraint, so the retry’s insert of it fails as a duplicate: nothing changes, and the job knows the transfer is done. Ana keeps $50 instead of being debited twice.",
-      metrics: { ana: "$50", ben: "$240", total: "$290" },
+      metrics: { ana: "$50", ben: "$240", total: { n: 290, prefix: "$", tone: "hot" } },
       facts: [["Without the key", "Ana $0"], ["With it", "Ana $50"]],
       changes: ["+ Retry with key 81", "~ Seen as a repeat", "~ Ana debited once"],
       events: [

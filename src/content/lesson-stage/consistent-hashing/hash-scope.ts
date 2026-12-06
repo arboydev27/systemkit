@@ -89,8 +89,7 @@ export const hashScopeStage: StageScene = {
       short: "Hot keys",
       text: "A viral post makes 1,000 keys on Node C draw 30% of all requests. The other 70% spreads evenly, 17.5% per node, so Node C serves 47.5% while the rest serve 17.5% each. Every node still holds 25 million keys.",
       frame: ["app", "a", "b", "c", "d"],
-      // 47.5% would round to 48 as a number, so the half rides in the unit.
-      metrics: { reads: { n: 47, unit: ".5%", tone: "hot" } },
+      metrics: { reads: { n: 47.5, unit: "%", decimals: 1, tone: "hot" } },
       facts: [["Viral keys", "1,000 on Node C"], ["Node C", "30% + 17.5% = 47.5%"], ["Keys per node", "still 25 million"]],
       changes: ["+ 1,000 viral keys draw 30%", "~ Node C serves 47.5%", "~ Others serve 17.5% each"],
       events: [

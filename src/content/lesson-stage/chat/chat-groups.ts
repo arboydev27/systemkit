@@ -37,7 +37,8 @@ export const chatGroupsStage: StageScene = {
     { from: "fanout", to: "inboxBen" },
     { from: "fanout", to: "inboxRest" },
     { from: "fanout", to: "members" },
-    { from: "members", to: "history" },
+    // the pull cable draws in with pull, a step after the members arrive
+    { from: "members", to: "history", appear: 4 },
   ],
   steps: [
     {

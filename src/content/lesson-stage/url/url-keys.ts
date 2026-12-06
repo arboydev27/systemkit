@@ -152,7 +152,7 @@ export const urlKeysStage: StageScene = {
       focus: ["create", "create2", "db"],
       frame: ["creator", "create", "create2", "db"],
       facts: [["Check, then insert", "can’t close the race"]],
-      changes: ["+ Both insert Jd4Wv9k", "~ Unique constraint: one owner", "~ Check only: two owners"],
+      changes: ["+ Both insert Jd4Wv9k", "~ One owner, the other retries"],
       events: [],
       control: {
         label: "Guard",
@@ -173,6 +173,7 @@ export const urlKeysStage: StageScene = {
           },
           {
             label: "Check only",
+            changes: ["+ Both insert Jd4Wv9k", "− Two owners for one key"],
             events: [
               { type: "state", node: "db", detail: "no unique constraint", light: "on", tone: "" },
               { type: "packet", path: ["create", "db"], label: "INSERT" },

@@ -6,7 +6,7 @@ import { createStage, type StageHandle, type StageStatus } from "@/lib/lesson-st
 import type { FigureFactory } from "@/lib/lesson-stage/figure";
 import { loadFigures, needsFigures } from "@/lib/lesson-stage/figures";
 import { loadScenePacks, packsFor } from "@/lib/lesson-stage/packs/index.ts";
-import { formatMetric, metricsAt, shownMetricStep, type Choices } from "@/lib/lesson-stage/model";
+import { formatMetric, metricNumber, metricsAt, shownMetricStep, type Choices } from "@/lib/lesson-stage/model";
 import type { MetricValue, StageScene } from "@/lib/lesson-stage/types";
 import styles from "./LessonStage.module.css";
 
@@ -25,10 +25,10 @@ function MetricChip({ label, value }: { label: string; value: MetricValue | unde
     const from = previous.current;
     previous.current = value;
     if (JSON.stringify(from) === JSON.stringify(value)) return;
-    const a = from === undefined || typeof from === "string" ? null : typeof from === "number" ? from : from.n;
-    const b = value === undefined || typeof value === "string" ? null : typeof value === "number" ? value : value.n;
+    const a = metricNumber(from), b = metricNumber(value);
     let frame = 0;
-    const unit = (v: MetricValue | undefined) => (v !== undefined && typeof v === "object" ? v.unit ?? "" : "");
+    // a count runs only between numbers written the same way
+    const unit = (v: MetricValue | undefined) => (v !== undefined && typeof v === "object" && "n" in v ? `${v.prefix ?? ""}|${v.unit ?? ""}|${v.decimals ?? 0}` : "");
     if (a === null || b === null || unit(from) !== unit(value) || reducedMotion()) setShown(formatMetric(value));
     else {
       const start = performance.now();
@@ -197,6 +197,7 @@ export function LessonStage({ scene, title }: { scene: StageScene; title: string
       <ol className={styles.steps}>
         {scene.steps.map((s, i) => {
           const state = i < step ? "done" : i === step ? "current" : "todo";
+          const changes = s.control?.options[choices[i] ?? 0]?.changes ?? s.changes;
           return <li key={s.title} className={styles.step} data-state={state} style={{ "--from": `${direction * 28}px` } as CSSProperties}>
             <button type="button" ref={(node) => { heads.current[i] = node; }} className={styles.stepHead} onClick={() => jumpFromList(i)} aria-current={i === step ? "step" : undefined}>
               <span className={styles.stepNumber}>{pad(i + 1)}<span className={styles.stepTotal}> / {total}</span></span>
@@ -205,9 +206,9 @@ export function LessonStage({ scene, title }: { scene: StageScene; title: string
             <div className={styles.stepBody} inert={ready && i !== step ? true : undefined}><div>
               <p>{s.text}</p>
               {s.facts?.length ? <dl className={styles.facts}>{s.facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl> : null}
-              {s.changes?.length ? <>
+              {changes?.length ? <>
                 <p className={styles.changesTitle}>What changed</p>
-                <ul className={styles.changes}>{s.changes.map((c) => <li key={c} data-sign={c[0]}>{c.slice(2)}</li>)}</ul>
+                <ul className={styles.changes}>{changes.map((c) => <li key={c} data-sign={c[0]}>{c.slice(2)}</li>)}</ul>
               </> : null}
               {s.control ? <div className={styles.control}>
                 <span className={styles.controlLabel} id={`${scene.id}-control-${i}`}>{s.control.label}</span>

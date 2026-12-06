@@ -3,7 +3,7 @@
 import { GLYPH_TOP, PICTOGRAM_DEFS, glyph, isDrawn, plinth } from "./pictograms.ts";
 import { loadScenePacks } from "./packs/index.ts";
 import { fills } from "./roles.ts";
-import { applyEvent, cloneModel, initialModel, stateBefore, stepEvents, type Choices, type StageModel } from "./model";
+import { applyEvent, cloneModel, initialModel, linkKey, stateBefore, stepEvents, type Choices, type StageModel } from "./model";
 import { isFront, portSlot, routeLinks, rounded, type Face, type Rect, type RouteNode } from "./routing";
 import { leavesFrame, phoneRows } from "./phone-frame";
 import type { Figure, FigureContext, FigureFactory } from "./figure";
@@ -408,7 +408,7 @@ export function createStage(host: HTMLElement, scene: StageScene, options: Stage
     return offset(!link || link.from === a ? base : measure([...base.pts].reverse()), 3 * ov());
   }
 
-  const linkWanted = (L: LinkEl, m = model) => m.nodes[L.a].visible && m.nodes[L.b].visible && !(L.unless && m.nodes[L.unless].visible);
+  const linkWanted = (L: LinkEl, m = model) => m.nodes[L.a].visible && m.nodes[L.b].visible && !(L.unless && m.nodes[L.unless].visible) && !m.waiting?.includes(linkKey(L.a, L.b));
   function updateLinks() {
     const routes = currentRoutes();
     const ports: Record<string, string[]> = {};
@@ -1036,7 +1036,7 @@ export function createStage(host: HTMLElement, scene: StageScene, options: Stage
         await transitionTo(end, tk);
         for (const e of steps[step].events) if (e.type === "note") note(e.node, e.text, e.tone);
         // what the option leaves is already drawn; play only what passes (messages, notes, traffic, a walk or a read)
-        const passing = (e: StageEvent) => (figureFor(e) ? PASSING.has(e.type) : e.type !== "state" && e.type !== "show" && e.type !== "hide" && e.type !== "move");
+        const passing = (e: StageEvent) => (figureFor(e) ? PASSING.has(e.type) : e.type !== "state" && e.type !== "show" && e.type !== "hide" && e.type !== "link" && e.type !== "move");
         await runEvents(steps[step].control!.options[option].events.filter(passing), tk);
       })().catch(swallow);
     },
