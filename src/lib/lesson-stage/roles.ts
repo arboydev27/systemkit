@@ -125,7 +125,7 @@ export const ROLE_TERMS: Record<StageRole, [name: string, opts?: string]> = {
   database: ["Database", "big replica level"],
   cdn: ["CDN edge"],
   storage: ["Object storage"],
-  queue: ["Queue", "items:0-4"],
+  queue: ["Queue", "items:0-4 count:1-3 mark"],
   worker: ["Worker"],
   monitor: ["Monitoring"],
 
@@ -152,7 +152,7 @@ export const ROLE_TERMS: Record<StageRole, [name: string, opts?: string]> = {
   scheduler: ["Scheduler", "items:0-4"],
 
   // services: machines that do one job
-  socket: ["WebSocket server", "items:0-8"],
+  socket: ["WebSocket server", "items:0-8 many"],
   fanout: ["Fan-out", "count:2-6"],
   idgen: ["ID generator"],
   transcoder: ["Transcoder", "count:1-3"],

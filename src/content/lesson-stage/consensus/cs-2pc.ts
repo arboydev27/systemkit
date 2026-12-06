@@ -14,8 +14,7 @@ import type { StageScene } from "../../../lib/lesson-stage/types";
 // names the holds ("holds −$40"); the replays label them "−$40" and "seat 14", short enough that on a 375 phone Wallet
 // DB's vote pill still rests mid-line, clear of its arrowhead and the Coordinator's rail.
 // A `state` that must happen as a mark appears (or as time rewinds) runs first and the timeline item follows `with: true`
-// (a mark at an explicit `t`): a state started alongside a timeline item is undone when the item finishes, but one
-// started before it is kept.
+// (a mark at an explicit `t`).
 export const cs2pcStage: StageScene = {
   id: "cs-2pc",
   layout: "timeline",

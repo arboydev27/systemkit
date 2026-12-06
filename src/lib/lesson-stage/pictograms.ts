@@ -196,6 +196,20 @@ const CORE: Pack = {
   // A queue: a tray on rollers with an end stop, parcels taped shut and gathered at its head. 38 long, so it stays on its base.
   queue(o) {
     const n = clamp(o.items ?? 3, 0, 4);
+    // `count` 2-3: a partitioned queue, narrower lanes side by side, each with its own parcels; `mark` picks the hot
+    // one, backed up to the stop with its light lit
+    const lanes = clamp(o.count ?? 1, 1, 3);
+    if (lanes > 1) {
+      const d = 28 / lanes, s = Math.min(6.4, d - 3.4);
+      const lane = (j: number) => {
+        const y = -14 + j * d, full = o.mark === j, k = full ? 4 : n;
+        const r = box(-19, y, 0, 38, d - 1.4, 3, { bevel: 0.4 });
+        const stop = box(17.6, y, 3, 1.4, d - 1.4, 3.6, { bevel: 0.3 });
+        const parcels = [10, 2.4, -5.2, -12.8].slice(0, k).map((x) => box(x, y + (d - 1.4 - s) / 2, 3, s, s, s * 0.9, { bevel: 0.4 }).svg).reverse().join("");
+        return r.svg + face(r, "R", j === lanes - 1 || full ? led(4.5, 1.5, 3) : "") + parcels + stop.svg + face(r, "L", screw(1.4, 1.5) + screw(36.6, 1.5));
+      };
+      return halo(27, 15) + each(lanes, lane);
+    }
     const rail = box(-19, -7, 0, 38, 14, 3);
     const rollers = face(rail, "T", each(9, (i) => `<path class="crease" d="M${r2(2 + i * 4.25)} 1.6V12.4" ${NS}/>`));
     // the lips butt into the end stop rather than run through it

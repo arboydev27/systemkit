@@ -107,8 +107,7 @@ export const csLinearizabilityStage: StageScene = {
       changes: ["~ C reads from the leader", "+ One extra round trip", "~ C’s read returns sold"],
       events: [
         // A's write again as its interval only, in one brisk sweep: the span's dur runs the clock on with it (10 → 30), and
-        // its end's runs it on to C's read (30 → 40), so no idle catch-up follows. The readouts change on their own,
-        // since a state event started alongside a timeline event is undone when that event ends.
+        // its end's runs it on to C's read (30 → 40), so no idle catch-up follows. The readouts change on their own.
         { type: "rewind" },
         { type: "state", node: "leader", readout: "14: free", gap: 0 },
         { type: "span", id: "aw", node: "a", t: 10, dur: 20, gap: 0 },

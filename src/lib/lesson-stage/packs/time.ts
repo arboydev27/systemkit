@@ -13,7 +13,7 @@ const xy = (p: number[]) => p.map(r2).join(",");
  * an hour and a minute hand (`t` is the minute hand's turn, `tail` how far each runs back past the centre), and the
  * hub, which is the status light: never smaller than 1.3, so the light still shows on a small dial at a phone's size.
  */
-function dial(cx: number, cy: number, r: number, t: number, tail = 0.16) {
+function dial(cx: number, cy: number, r: number, t: number, tail = 0.16, sweep = false) {
   const at = (a: number, k: number) => [cx + Math.sin(a * TURN) * r * k, cy + Math.cos(a * TURN) * r * k];
   const hand = (a: number, k: number, w: number) => {
     const s = Math.sin(a * TURN) * w, c = Math.cos(a * TURN) * w;
@@ -23,12 +23,15 @@ function dial(cx: number, cy: number, r: number, t: number, tail = 0.16) {
     `<path class="wall" d="M${r2(cx - r)} ${r2(cy)}A${r2(r)} ${r2(r)} 0 0 0 ${r2(cx + r)} ${r2(cy)}A${r2(r)} ${r2(r * 0.84)} 0 0 1 ${r2(cx - r)} ${r2(cy)}Z"/>` +
     `<circle class="rim" cx="${r2(cx)}" cy="${r2(cy)}" r="${r2(r)}" ${NS}/>` +
     each(12, (i) => { const [x, y] = at(i / 12, 0.8); return i % 3 ? etchDot(x, y, r2(r * 0.05)) : `<path class="rule" d="M${xy(at(i / 12, 0.68))}L${xy(at(i / 12, 0.88))}" ${NS}/>`; }) +
+    // `sweep` shades the hour gone, from twelve round to the minute hand
+    (sweep && t > 0.005 ? `<path class="recess" d="M${xy([cx, cy])}${each(Math.max(2, Math.ceil(t * 48)) + 1, (i) => `L${xy(at((Math.min(t, 1) * i) / Math.max(2, Math.ceil(t * 48)), 0.9))}`)}Z"/>` : "") +
     hand((10 + t) / 12, 0.5, r * 0.09) + hand(t, 0.8, r * 0.065) + lamp(cx, cy, r2(Math.max(1.3, r * 0.12)));
 }
 
 const pack: Pack = {
   // An alarm clock: a round case on two ball feet facing the viewer, a white dial under its bezel, twin bells on top.
-  // `level` sets the minute hand (0-1 of a turn); the hour hand follows on from ten o'clock.
+  // `level` sets the minute hand (0-1 of a turn); the hour hand follows on from ten o'clock. A full hour (1) shades the
+  // dial, so it reads apart from none (0), where the hands would otherwise point the same way.
   clock(o) {
     const t = clamp(o.level ?? 1 / 6, 0, 1), R = 12.5, f = 2.1, zc = R + 3;
     const rx = R * R2 * C, yF = iso(f, f, zc)[1], yB = iso(-f, -f, zc)[1], yC = -zc;
@@ -46,7 +49,7 @@ const pack: Pack = {
     const band = `M${r2(-rx)} ${r2(yF)}V${r2(yB)}A${r2(rx)} ${R} 0 0 1 ${r2(rx)} ${r2(yB)}V${r2(yF)}`;
     const shell = `<path d="${band}Z" fill="url(#sk-round)"/><path class="edge" d="${band}"/>`;
     const front = `<ellipse class="pm" cx="0" cy="${r2(yF)}" rx="${r2(rx)}" ry="${R}"/>` +
-      plane([f, f, zc], [1 / R2, -1 / R2, 0], [0, 0, 1], dial(0, 0, R - 1.9, t)) +
+      plane([f, f, zc], [1 / R2, -1 / R2, 0], [0, 0, 1], dial(0, 0, R - 1.9, t, 0.16, t >= 0.999)) +
       `<ellipse class="edge" cx="0" cy="${r2(yF)}" rx="${r2(rx)}" ry="${R}"/>`;
     return halo(15, 6, 1) + leg(-1) + leg(1) + bell(-1) + bell(1) + shell + front;
   },
@@ -151,7 +154,7 @@ export default pack;
 
 /** Options worth seeing on the comparison sheet, per role (the first is how scenes usually show it). */
 export const samples: Partial<Record<StageRole, GlyphOptions[]>> = {
-  clock: [{ level: 0 }, { level: 0.3 }, { level: 0.75 }],
+  clock: [{}, { level: 0 }, { level: 0.3 }, { level: 0.75 }, { level: 1 }],
   timer: [{ level: 1 }, { level: 0.7 }, { level: 0.1 }, { level: 0 }, { level: 0.1, levelHot: true }],
   lease: [{ level: 0 }, { level: 0.3 }, { level: 0.9 }, { level: 1 }, { level: 0.3, levelHot: true }],
   scheduler: [{ items: 0 }, { items: 1 }, { items: 4 }],

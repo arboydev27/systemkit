@@ -81,7 +81,7 @@ const cell = (svg, cls = "") => `<div class="cell ${cls}">${svg}</div>`;
 
 function coreRows(theme) {
   const roles = Object.keys(ROLES).filter((r) => !ROLES[r].pack);
-  const variants = { client: [{ many: true }], web: [{ big: true }, { many: true }], database: [{ level: 0.6 }, { level: 0.9, levelHot: true }, { replica: true, lead: true }], queue: [{ items: 0 }, { items: 4 }] };
+  const variants = { client: [{ many: true }], web: [{ big: true }, { many: true }], database: [{ level: 0.6 }, { level: 0.9, levelHot: true }, { replica: true, lead: true }], queue: [{ items: 0 }, { items: 4 }, { count: 2 }, { count: 3, items: 1, mark: 1 }] };
   return `<div class="head core"><span></span><span>Today</span><span>New</span><span>Today 48</span><span>New 48</span><span>New 32</span><span>Options and lights</span></div>` +
     roles.map((r) => `<div class="row core"><b>${ROLE_TERMS[r][0]}<small>${r}</small></b>` +
       cell(today ? part("now", r, 108) : "") + cell(part("new", r, 108), "measure") + cell(today ? part("now", r, 48) : "", "small") + cell(part("new", r, 48), "small") + cell(part("new", r, 32), "tiny") +
