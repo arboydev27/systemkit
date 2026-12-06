@@ -41,6 +41,13 @@ export function MethodStage({ scene, title }: { scene: MethodScene; title: strin
     setPlay((p) => ({ step: Math.max(-1, Math.min(total - 1, i)), playing: keepPlaying && p.playing, ended: false, paused: false }));
   }, [total]);
 
+  // a calculator step can set inputs as it opens, so its words and its chart agree
+  useEffect(() => {
+    if (scene.kind !== "calc" || step < 0) return;
+    const set = scene.steps[step].set;
+    if (set) setInputs((current) => ({ ...current, ...set }));
+  }, [scene, step]);
+
   // deep links: #step-3 opens on step 3
   useEffect(() => {
     const linked = /^#step-(\d+)$/.exec(window.location.hash);
