@@ -996,6 +996,7 @@ export function createStage(host: HTMLElement, scene: StageScene, options: Stage
   const notesOf = (i: number) => new Set(stepEvents(scene, i, choices).flatMap((e) => (e.type === "note" ? [e.node] : [])));
   async function runStep(i: number, tk: Token, back = false) {
     const shownNow = back ? Object.fromEntries(ids.map((id) => [id, model.nodes[id].visible])) : null;
+    const logsNow = back ? Object.entries(model.logs ?? {}).filter(([, l]) => l.visible).map(([id]) => id) : [];
     cur = i; ended = false; settled = false;
     clearTransient();
     report();
@@ -1009,6 +1010,8 @@ export function createStage(host: HTMLElement, scene: StageScene, options: Stage
       const leaving = ids.filter((id) => start.nodes[id].visible && !end.nodes[id].visible);
       const near = (a: string, b: string) => Math.hypot(end.nodes[a].at[0] - start.nodes[b].at[0], end.nodes[a].at[1] - start.nodes[b].at[1]) < 1.5;
       for (const id of ids) if (shownNow[id] && end.nodes[id].visible && !start.nodes[id].visible && !leaving.some((l) => near(id, l))) start.nodes[id].visible = true;
+      // a log's strip likewise stays (empty, as the step starts) for the step to write into again
+      for (const id of logsNow) if (end.logs?.[id]?.visible && start.logs?.[id] && !start.logs[id].visible) start.logs[id].visible = true;
       if (steps[i].events[0]?.type === "rewind") applyEvent(start, steps[i].events[0]);
     }
     // frame where the step starts and where it ends, so nothing moving in from outside is cut off
