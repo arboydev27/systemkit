@@ -1169,7 +1169,9 @@ export function createStage(host: HTMLElement, scene: StageScene, options: Stage
     bob,
     pill: (label, kind) => packet(label, kind),
     message: (path, label, kind, tk) => runPacket({ type: "packet", path, label, kind }, tk),
-    rest: (path, label, kind) => placePacket({ type: "packet", path, label, kind }),
+    // a message rests only under reduced motion, as a packet does: with motion, a step opened directly (or laid out again)
+    // leaves no log append's carrier or read's reply on its cable
+    rest: (path, label, kind) => { if (reduce) placePacket({ type: "packet", path, label, kind }); },
     speed: SPEED,
     el,
   };
