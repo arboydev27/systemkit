@@ -5,6 +5,7 @@ import { loadScenePacks } from "./packs/index.ts";
 import { fills } from "./roles.ts";
 import { applyEvent, cloneModel, initialModel, stateBefore, stepEvents, type Choices, type StageModel } from "./model";
 import { isFront, portSlot, routeLinks, rounded, type Face, type Rect, type RouteNode } from "./routing";
+import { leavesFrame, phoneRows } from "./phone-frame";
 import type { Figure, FigureContext, FigureFactory } from "./figure";
 import type { FlowKind, PacketEvent, Place, StageEvent, StageRole, StageScene, StreamEvent } from "./types";
 
@@ -197,6 +198,7 @@ export function createStage(host: HTMLElement, scene: StageScene, options: Stage
   }
   const layoutFigures = () => { for (const f of figs) f.layout?.(); };
   let focusList: string[] | undefined;
+  const outIds = new Set<string>();
   const hasPill = (id: string, m = model) => { const n = m.nodes[id]; return !!(n.readout || n.meter != null) && !n.down; };
 
   for (const n of scene.nodes) {
@@ -412,7 +414,11 @@ export function createStage(host: HTMLElement, scene: StageScene, options: Stage
     const ports: Record<string, string[]> = {};
     for (const L of linkEls) {
       const r = routes.get(L);
-      const on = L.drawn > 0 && shown[L.a].visible && shown[L.b].visible && !!r;
+      // on a phone an out-of-focus link to a part pushed out of the frame, or one routed out past its edges (up under the
+      // chips, down behind the controls), isn't drawn: faded, it still showed through
+      const quiet = !!focusList && !(focusList.includes(L.a) && focusList.includes(L.b));
+      const cut = narrow && quiet && !!r && (outIds.has(L.a) || outIds.has(L.b) || leavesFrame(r.pts, frameBox()));
+      const on = L.drawn > 0 && shown[L.a].visible && shown[L.b].visible && !!r && !cut;
       L.path.style.display = on ? "" : "none";
       if (!on || !r) continue;
       L.path.classList.toggle("is-down", model.nodes[L.a].down || model.nodes[L.b].down);
@@ -565,7 +571,6 @@ export function createStage(host: HTMLElement, scene: StageScene, options: Stage
   function pitchFor(list: string[], models: StageModel[], k: number, notes: Set<string>) {
     const s = ovs(k);
     let top = 0, tag = 22, pill = false, note = false, wide = 0;
-    const rows = new Map<number, string[]>();
     for (const m of models) for (const id of list) {
       const n = m.nodes[id];
       if (!n.visible) continue;
@@ -573,9 +578,10 @@ export function createStage(host: HTMLElement, scene: StageScene, options: Stage
       tag = Math.max(tag, tagHeight(n.detail));
       pill = pill || hasPill(id, m);
       note = note || notes.has(id);
-      const row = Math.round(n.at[0] * 10);
-      rows.set(row, [...(rows.get(row) ?? []), id]);
     }
+    // each part once per row, though the step is framed against its start and its end: counted per model, a row of one
+    // looked like a row of two while the step played, and the lanes narrowed again when it settled
+    const rows = phoneRows(list, models);
     // columns only need to clear the tags and pills of parts that share a row
     for (const m of models) for (const row of rows.values()) {
       if (row.length < 2) continue;
@@ -621,14 +627,24 @@ export function createStage(host: HTMLElement, scene: StageScene, options: Stage
     Object.assign(pitch, saved);
     return { k, x: (b.x0 + b.x1) / 2 - view.W / 2 / k, y: (b.y0 + b.y1) / 2 - (pd.top + uh / 2) / k, b, pitch: next };
   }
+  /** The part of the stage between the chips and the controls, in stage units. */
+  function frameBox() {
+    const pd = pads();
+    return { x0: view.x, x1: view.x + view.w, y0: view.y + (pd.top - 6) / view.k, y1: view.y + (view.H - pd.bottom + 6) / view.k };
+  }
   function setView(v: { k: number; x: number; y: number }) {
     view.k = v.k; view.x = v.x; view.y = v.y; view.w = view.W / v.k; view.h = view.H / v.k;
     svg.setAttribute("viewBox", `${fmt(view.x)} ${fmt(view.y)} ${fmt(view.w)} ${fmt(view.h)}`);
+    markOut();
     for (const id of ids) placeNode(id);
     for (const o of overlays) o.place(ov());
     updateLinks();
     layoutFigures();
+  }
+  /** On a phone, the out-of-focus parts the frame cuts (behind the chips or the controls, or past a side) aren't drawn. */
+  function markOut() {
     const pd = pads();
+    outIds.clear();
     for (const id of ids) {
       const p = pos[id];
       if (!p) continue;
@@ -636,6 +652,7 @@ export function createStage(host: HTMLElement, scene: StageScene, options: Stage
       const half = Math.max(50 * view.k, (tagWidth(model.nodes[id]) / 2) * view.k * ov());
       const left = (p.x - view.x) * view.k - half, right = (p.x - view.x) * view.k + half;
       const out = narrow && !!focusList && !focusList.includes(id) && (top < pd.top - 6 || bottom > view.H - pd.bottom + 6 || left < 0 || right > view.W);
+      if (out) outIds.add(id);
       for (const x of [nodeEls[id].lift, nodeEls[id].labelInner, nodeEls[id].pillInner]) x.classList.toggle("is-out", out);
     }
   }

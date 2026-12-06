@@ -148,7 +148,8 @@
 .stage :global(.is-quiet .name), .stage :global(.is-quiet .detail), .stage :global(.is-quiet .pill-text) { fill: var(--muted); }
 .stage :global(.is-quiet .tag), .stage :global(.is-quiet .pill-bg) { stroke: var(--line); }
 .stage :global(.link.is-dim) { opacity: 1; stroke-opacity: .36; }
-.stage :global(.is-out) { opacity: .06; }
+/* a phone doesn't draw an out-of-focus part its frame cuts (engine.ts, markOut) */
+.stage :global(.is-out) { opacity: 0; }
 .stage :global(.node > g), .stage :global(.node-label > g), .stage :global(.pill > g) { transition: opacity .35s; }
 .stage :global(.trail) { fill: none; stroke-width: 2; stroke-linecap: round; vector-effect: non-scaling-stroke; }
 .stage :global(.trail.k-request), .stage :global(.trail.k-quiet) { stroke: var(--ink); }
