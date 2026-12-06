@@ -618,6 +618,8 @@ export const logFigure: FigureFactory = (ctx) => {
 
   function paint() {
     const s = ctx.labelScale(), m = ctx.model(), early = !busy && drawn !== null && m !== drawn;
+    // a phone draws labels under their size, so there its offsets are set as large as the records they number
+    root.classList.toggle(styles.phone, ctx.narrow());
     for (const sd of stacks.values()) {
       const p = ctx.at(sd.node);
       if (!p || sd.now.op <= 0.001 && !sd.rows.size) { sd.g.style.visibility = "hidden"; continue; }
