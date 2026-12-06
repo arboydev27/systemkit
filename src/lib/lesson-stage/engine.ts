@@ -994,12 +994,23 @@ export function createStage(host: HTMLElement, scene: StageScene, options: Stage
     if (stream) startStream(stream);
   }
   const notesOf = (i: number) => new Set(stepEvents(scene, i, choices).flatMap((e) => (e.type === "note" ? [e.node] : [])));
-  async function runStep(i: number, tk: Token) {
+  async function runStep(i: number, tk: Token, back = false) {
+    const shownNow = back ? Object.fromEntries(ids.map((id) => [id, model.nodes[id].visible])) : null;
     cur = i; ended = false; settled = false;
     clearTransient();
     report();
     setFocus(steps[i].focus);
     const start = stateBefore(scene, i, choices), end = stateBefore(scene, i + 1, choices);
+    if (shownNow) {
+      // Going back replays the step from where it starts, but what is on stage already and stays to its end doesn't leave
+      // only to arrive again (it would blink), and a step that opens by rewinding the timeline starts rewound, rather
+      // than flashing the older telling first.
+      // (unless it takes the place of a part this step sends away: then it waits for that part to go, as when played)
+      const leaving = ids.filter((id) => start.nodes[id].visible && !end.nodes[id].visible);
+      const near = (a: string, b: string) => Math.hypot(end.nodes[a].at[0] - start.nodes[b].at[0], end.nodes[a].at[1] - start.nodes[b].at[1]) < 1.5;
+      for (const id of ids) if (shownNow[id] && end.nodes[id].visible && !start.nodes[id].visible && !leaving.some((l) => near(id, l))) start.nodes[id].visible = true;
+      if (steps[i].events[0]?.type === "rewind") applyEvent(start, steps[i].events[0]);
+    }
     // frame where the step starts and where it ends, so nothing moving in from outside is cut off
     cameraTo(frameOf(i), end, false, start, notesOf(i));
     await transitionTo(start, tk);
@@ -1025,7 +1036,7 @@ export function createStage(host: HTMLElement, scene: StageScene, options: Stage
   // Long enough to read the step and what it changed while watching it: about 240 words a minute.
   const holdFor = (i: number) => Math.max(3000, Math.min(13000, 1000 + steps[i].text.split(/\s+/).length * 220 + (steps[i].changes?.length ?? 0) * 500));
 
-  async function go(i: number, auto: boolean) {
+  async function go(i: number, auto: boolean, back = false) {
     hold = 0;
     token.dead = true;
     const tk = (token = { dead: false });
@@ -1033,7 +1044,7 @@ export function createStage(host: HTMLElement, scene: StageScene, options: Stage
     report();
     try {
       for (let s = i; s < steps.length; s++) {
-        await runStep(s, tk);
+        await runStep(s, tk, back && s === i);
         if (!autoPlay) break;
         if (s === steps.length - 1) { ended = true; break; }
         // a step with a control waits for the learner to try it
@@ -1069,7 +1080,7 @@ export function createStage(host: HTMLElement, scene: StageScene, options: Stage
     pause() { autoPlay = false; setPaused(true); report(); },
     toggle() { if (autoPlay && !clock.paused) handle.pause(); else handle.play(); },
     next() { if (cur < steps.length - 1) void go(cur + 1, autoPlay && !clock.paused); },
-    back() { if (cur > 0) void go(cur - 1, autoPlay && !clock.paused); else handle.reset(); },
+    back() { if (cur > 0) void go(cur - 1, autoPlay && !clock.paused, true); else handle.reset(); },
     jump(i: number) { if (i >= 0 && i < steps.length) void go(i, autoPlay && !clock.paused); },
     reset() {
       token.dead = true;
