@@ -56,7 +56,10 @@ button.option:active { transform: scale(.985); }
 .noteKey { flex: none; width: 50px; padding-top: 1px; color: var(--muted); font-size: 10px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; }
 .note[data-tone="hot"] .noteKey { color: var(--hot); }
 
-.sheet { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(2, minmax(min-content, 1fr)); gap: 1px; min-height: 0; overflow: auto; scrollbar-width: thin; border: 1px solid var(--line); border-radius: 14px; background: var(--line); box-shadow: 0 1px 0 var(--surface) inset; }
+/* the sheet is as tall as its lanes need, from the top: early steps don't stretch near-empty lanes down the board */
+/* room a phone sheet takes below its last lane, only so a step can scroll its top onto a lane's or card's edge (FlowBoard) */
+.sheet[data-tail]::after { content: ""; grid-column: 1 / -1; height: var(--tail); background: var(--surface); }
+.sheet { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(2, minmax(min-content, auto)); align-self: start; max-height: 100%; gap: 1px; min-height: 0; overflow: auto; scrollbar-width: thin; border: 1px solid var(--line); border-radius: 14px; background: var(--line); box-shadow: 0 1px 0 var(--surface) inset; }
 .board[data-overview] .sheet { opacity: .72; }
 .lane { display: flex; flex-direction: column; gap: 7px; padding: 11px 11px 10px; background: var(--surface); }
 .laneLabel { display: flex; justify-content: space-between; margin: 0; color: var(--muted); font-size: 10.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }

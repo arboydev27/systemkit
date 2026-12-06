@@ -24,17 +24,35 @@ export function FlowBoard({ scene, step, choices, choose }: {
   const sheet = useRef<HTMLElement>(null);
   useEffect(() => {
     const box = sheet.current;
-    if (!box || box.scrollHeight <= box.clientHeight) return;
+    if (!box) return;
+    // the room a step added below the last lane (below) goes with the step
+    if (box.dataset.tail) { delete box.dataset.tail; box.style.removeProperty("--tail"); }
+    if (box.scrollHeight <= box.clientHeight) return;
     const id = window.setTimeout(() => {
       const fresh = [...box.querySelectorAll<HTMLElement>("[data-new]")];
-      if (!fresh.length) return;
       const r = box.getBoundingClientRect();
-      const top = Math.min(...fresh.map((f) => f.getBoundingClientRect().top)) - r.top + box.scrollTop;
-      const bottom = Math.max(...fresh.map((f) => f.getBoundingClientRect().bottom)) - r.top + box.scrollTop;
-      if (top < box.scrollTop || bottom > box.scrollTop + box.clientHeight) {
-        const instant = matchMedia("(prefers-reduced-motion: reduce)").matches;
-        box.scrollTo({ top: Math.max(0, Math.min(top - 30, bottom - box.clientHeight + 8)), behavior: instant ? "auto" : "smooth" });
+      const rel = (e: HTMLElement) => { const b = e.getBoundingClientRect(); return { top: b.top - r.top + box.scrollTop, bottom: b.bottom - r.top + box.scrollTop }; };
+      // where to scroll: as is, or so the step's new cards show whole; and the room that keeps them in view
+      let want = box.scrollTop, lo = 0, hi = box.scrollHeight;
+      if (fresh.length) {
+        const top = Math.min(...fresh.map((f) => rel(f).top)), bottom = Math.max(...fresh.map((f) => rel(f).bottom));
+        lo = Math.max(0, bottom - box.clientHeight + 4); hi = top - 2;
+        if (top < box.scrollTop || bottom > box.scrollTop + box.clientHeight) want = Math.max(0, Math.min(top - 30, bottom - box.clientHeight + 8));
       }
+      // and stop on an edge, a lane's top or a card's, so the sheet's top never cuts a card in half
+      const cards = [...box.querySelectorAll<HTMLElement>("li")].map(rel);
+      const cuts = (t: number) => t > 0 && cards.some((c) => c.top < t + 2 && c.bottom > t + 6);
+      let target = want;
+      if (cuts(want)) {
+        const edges = [...box.querySelectorAll<HTMLElement>(":scope > *, li")].map((e) => rel(e).top - 4);
+        // the lanes sit side by side, so an edge clean in one column can cut a card in the other: prefer one that cuts none
+        const near = edges.filter((e) => e >= lo && e <= hi).sort((x, y) => Math.abs(x - want) - Math.abs(y - want));
+        target = near.find((e) => !cuts(e)) ?? near[0] ?? want;
+      }
+      // a short sheet may end before that edge can reach its top: then it takes just that much room below its last lane
+      const room = target - (box.scrollHeight - box.clientHeight);
+      if (room > 0) { box.dataset.tail = ""; box.style.setProperty("--tail", `${Math.ceil(room) + 2}px`); }
+      if (Math.abs(target - box.scrollTop) > 1) box.scrollTo({ top: Math.max(0, target), behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
     }, 120);
     return () => window.clearTimeout(id);
   }, [step, choices]);
