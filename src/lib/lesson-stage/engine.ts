@@ -692,6 +692,7 @@ export function createStage(host: HTMLElement, scene: StageScene, options: Stage
     for (const g of [gTrails, gStreamTrails, gPackets, gNotes, gDots, gRings]) g.innerHTML = "";
     resting = [];
     restingPills = [];
+    notesOn.clear();
     overlays.clear();
     for (const stop of streams) stop();
     streams.clear();
@@ -717,7 +718,8 @@ export function createStage(host: HTMLElement, scene: StageScene, options: Stage
   }
   /** How far above a part's base its note floats. */
   const noteUp = (id: string, s: number) => topOf(roleOf[id]) + 10 + (narrow && hasPill(id) ? 30 * s : 0) + (model.nodes[id].down ? 16 : 0) + 14 * s;
-  /** Where the current step's notes on a part sit, played or not yet. */
+  /** Where the current step's notes on a part sit, played or not yet. A part shows one at a time (each replaces the last),
+   * but messages keep clear of where any of them shows, so none rests where a caption will appear. */
   function noteBoxes(id: string): Rect[] {
     if (cur < 0) return [];
     const s = ov(), p = pos[id], y = p.y - noteUp(id, s);
@@ -727,7 +729,12 @@ export function createStage(host: HTMLElement, scene: StageScene, options: Stage
       return [{ x0: p.x - w, y0: y - 11 * s, x1: p.x + w, y1: y + 11 * s }];
     });
   }
+  // the note each part shows: a new note on a part replaces the one there, so a step can caption a part as it changes
+  // ("miss", then "cached", then "hit") without drawing each over the last
+  const notesOn = new Map<string, { g: SVGGElement; o: Overlay }>();
   function note(id: string, text: string, tone?: "work" | "hot") {
+    const prev = notesOn.get(id);
+    if (prev) { overlays.delete(prev.o); prev.g.remove(); }
     const g = el("g", { class: `note t-${tone ?? "plain"}` }, gNotes);
     const inner = el("g", {}, g);
     pillMarkup(inner, text, !!tone);
@@ -738,6 +745,7 @@ export function createStage(host: HTMLElement, scene: StageScene, options: Stage
       },
     };
     overlays.add(o); o.place(ov());
+    notesOn.set(id, { g, o });
     if (!reduce && typeof inner.animate === "function") inner.animate([{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "translateY(0)" }], { duration: 320, easing: "cubic-bezier(.22,1,.36,1)" });
   }
   function bob(id: string) {
