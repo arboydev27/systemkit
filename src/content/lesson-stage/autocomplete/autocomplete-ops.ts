@@ -26,14 +26,13 @@ export const autocompleteOpsStage: StageScene = {
     { id: "counts", role: "database", label: "Term counts", detail: "term × window", at: [0, 1] },
     { id: "policy", role: "gate", label: "Build policy", detail: "100 distinct users", at: [1, 1], opts: { open: "half" } },
     { id: "snapshots", role: "storage", label: "Snapshot store", detail: "versioned snapshots", at: [2, 1] },
-    { id: "monitor", role: "monitor", label: "Monitoring", detail: "p99, build age", at: [3, 0], appear: 5 },
+    // Monitoring arrives as the build column leaves, so it stands in the Build policy's freed place, inside the U
+    { id: "monitor", role: "monitor", label: "Monitoring", detail: "p99, build age", at: [1, 1], appear: 5 },
   ],
   links: [
     { from: "client", to: "filter" },
     { from: "filter", to: "api" },
-    // On a wide screen this link bends round the U's right side, where Monitoring stands in the last two steps; it
-    // steps aside there, and the Snapshot store reports to Monitoring instead.
-    { from: "api", to: "snapshots", unless: "monitor" },
+    { from: "api", to: "snapshots" },
     { from: "snapshots", to: "policy" },
     { from: "policy", to: "counts" },
     { from: "api", to: "monitor" },
