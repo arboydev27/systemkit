@@ -150,7 +150,8 @@ export function LessonStage({ scene, title }: { scene: StageScene; title: string
   const PlayIcon = status.playing ? Pause : status.ended ? RotateCw : Play;
   const next = step < total - 1 ? scene.steps[step + 1] : null;
 
-  return <div className={styles.root} data-ready={ready || undefined} data-started={step >= 0 || undefined} onKeyDown={onKeyDown}>
+  // data-settled: the current step has played what it changes (captures wait for it; it styles nothing)
+  return <div className={styles.root} data-ready={ready || undefined} data-started={step >= 0 || undefined} data-settled={(step >= 0 && status.settled) || undefined} onKeyDown={onKeyDown}>
     <div className={styles.stageCard}>
       <div
         ref={hostRef}

@@ -10,6 +10,9 @@
 //   ["ready"]                         wait until the stage has started (its SVG is drawn) and is scrolled into view
 //   ["key", "ArrowRight"]             press a key with the stage focused (" " plays/pauses, "Home" resets, "1".."8" jump)
 //   ["click", "css selector"]         click the centre of an element
+//   ["option", "Label"]               pick the current step's control option with that label (as a learner taps it)
+//   ["settled", ms?]                  wait until the current step has played and settled (after a key, Back or an option),
+//                                     up to ms (default 20000); a shot right after it shows the step's end, not a replay
 //   ["hash", "#step-4"]               go to a step's link (reloads the page at that step), then ["ready"]
 //   ["shot", "out.png", "stage"|"card"|"viewport"|"page"]   stage = the drawing, card = the stage with its steps panel
 //   ["sheet", "out-prefix", count, everyMs, "stage"]         frames while something plays: out-prefix-00.png ...
@@ -109,6 +112,18 @@ for (const job of jobs) {
       } else if (kind === "click") {
         const c = await evaluate(`(() => { const b = document.querySelector(${JSON.stringify(rest[0])}).getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; })()`);
         for (const type of ["mousePressed", "mouseReleased"]) await send("Input.dispatchMouseEvent", { type, x: c.x, y: c.y, button: "left", clickCount: 1 });
+      } else if (kind === "option") {
+        // the current step's option buttons sit in its open body in the steps list
+        const c = await evaluate(`(() => { const b = [...document.querySelectorAll('[aria-current="step"]')].map((h) => h.closest('li')).filter(Boolean).flatMap((li) => [...li.querySelectorAll('button[aria-pressed]')]).find((x) => x.textContent.trim() === ${JSON.stringify(rest[0])}); if (!b) return null; b.scrollIntoView({ block: "nearest" }); const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+        if (!c) throw new Error(`no option "${rest[0]}" on the current step`);
+        for (const type of ["mousePressed", "mouseReleased"]) await send("Input.dispatchMouseEvent", { type, x: c.x, y: c.y, button: "left", clickCount: 1 });
+      } else if (kind === "settled") {
+        // a step replays from its start before it settles: wait for the flag to drop, then to come back
+        const until = Date.now() + (rest[0] ?? 20000);
+        await sleep(120);
+        while (Date.now() < until && !(await evaluate(`!!document.querySelector('[data-settled]')`))) await sleep(100);
+        if (Date.now() >= until) throw new Error("the step did not settle");
+        await sleep(150);
       } else if (kind === "shot") await shoot(rest[0], rest[1]);
       else if (kind === "sheet") {
         const [prefix, count, every, what] = rest;
