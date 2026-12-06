@@ -405,7 +405,10 @@ export const timelineFigure: FigureFactory = (ctx) => {
     const now = instant || ctx.reduce;
     const tasks: Promise<void>[] = [];
     for (const l of info.lanes) {
-      const r = rails[l.id], show = !!target.nodes[l.id]?.visible;
+      // the timeline's items come from the step replayed in order, but whether a lifeline is on stage comes from the
+      // stage's own model: a `show` started alongside a timeline item (or right after a rewind) isn't in that replay
+      // until a later item plays, so its rail stayed hidden
+      const r = rails[l.id], show = !!m.nodes[l.id]?.visible;
       if (r.shown === show) continue;
       r.shown = show;
       if (now) r.g.style.opacity = show ? "" : "0";
