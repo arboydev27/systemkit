@@ -67,6 +67,8 @@ export type Figure = {
   obstacles?(id: string, at: Point, m: StageModel, s: number): Rect[];
   /** Bring the drawing to model m: animate the change unless `instant` (a linked step, reduced motion, a resize). */
   render(m: StageModel, tk: Token, instant: boolean): Promise<void> | void;
+  /** Render as the parts arrive rather than once they have landed (a timeline's rails belong to its heads). */
+  withParts?: boolean;
   /** Play one event arriving: `before` is drawn, `after` is the model once it has happened. Must leave `after` drawn. */
   play?(e: StageEvent, before: StageModel, after: StageModel, tk: Token): Promise<void>;
   /** Leave what a played event shows behind (its trail, its resting message) without playing it. */
