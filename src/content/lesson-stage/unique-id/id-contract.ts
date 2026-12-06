@@ -18,7 +18,7 @@ export const idContractStage: StageScene = {
     { id: "orders", label: "Orders" },
   ],
   nodes: [
-    { id: "shoppers", role: "client", label: "Shoppers", detail: "12,000 orders/s", at: [0, 0], opts: { many: true } },
+    { id: "shoppers", role: "crowd", label: "Shoppers", detail: "12,000 orders/s", at: [0, 0] },
     { id: "a", role: "idgen", label: "Worker A", detail: "own clock", at: [1, -1] },
     { id: "b", role: "idgen", label: "Worker B", detail: "own clock", at: [1, 1] },
     { id: "seq", role: "database", label: "Sequencer", detail: "one shared counter", at: [2.3, 0], appear: 2 },

@@ -34,9 +34,9 @@ export const frameworkRequirementsStage: FlowScene = {
       ask: "How fast must the feed load, at what load?",
       options: [
         { label: "300 ms p99 at 5,000 req/s", settles: "A strict target under real load", costs: "Pushes toward a cache or precomputed feeds",
-          cards: [{ lane: "how", text: "Feed p99 ≤ 300 ms @ 5k/s" }, { lane: "needs", text: "Cache or precomputed feed" }] },
+          cards: [{ lane: "how", text: "Feed p99 ≤ 300 ms at 5,000/s" }, { lane: "needs", text: "Cache or precomputed feed" }] },
         { label: "About 1 s at 50 req/s", settles: "A loose target at low load", costs: "One database query may be enough",
-          cards: [{ lane: "how", text: "Feed ~1 s @ 50/s" }, { lane: "needs", text: "Query on read is fine" }] },
+          cards: [{ lane: "how", text: "Feed about 1 s at 50/s" }, { lane: "needs", text: "Query on read is fine" }] },
       ],
       facts: [["Same behavior", "View a feed"], ["Different design", "Cache vs plain query"]],
     },
@@ -58,7 +58,7 @@ export const frameworkRequirementsStage: FlowScene = {
       title: "Say what nobody specified",
       short: "Assumptions",
       text: "Nobody said how the feed is ordered. Ask; if no answer exists, write an explicit assumption with a reason and mark it for confirmation before it hardens into architecture.",
-      ask: "Ordering wasn't specified. What do you write?",
+      ask: "Ordering wasn’t specified. What do you write?",
       options: [
         { label: "Assume newest first", settles: "A simple, stated product choice", costs: "Must be confirmed: ranking later is a rebuild",
           cards: [{ lane: "assume", text: "Newest first (to confirm)", open: true }] },

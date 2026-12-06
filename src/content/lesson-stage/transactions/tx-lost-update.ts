@@ -131,7 +131,8 @@ export const txLostUpdateStage: StageScene = {
       changes: ["− B’s write: 0 rows", "~ B re-reads 70, then retries"],
       events: [
         { type: "packet", path: ["b", "wallet"], label: "50 if v7" },
-        { type: "packet", path: ["wallet", "b"], label: "0 rows", kind: "hot" },
+        // the version check doing its job, so ink: the lost update is what it prevents
+        { type: "packet", path: ["wallet", "b"], label: "0 rows" },
         { type: "mark", node: "b", text: "re-read, retry" },
       ],
     },

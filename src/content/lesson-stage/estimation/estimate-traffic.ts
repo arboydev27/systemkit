@@ -44,14 +44,14 @@ export const estimateTrafficStage: CalcScene = {
     {
       title: "Size for the busiest period",
       short: "The peak",
-      text: "People aren't spread evenly across the day. A peak-to-average ratio says how much higher the busiest period runs: a fivefold peak turns 100 a second into 500.",
+      text: "People aren’t spread evenly across the day. A peak-to-average ratio says how much higher the busiest period runs: a fivefold peak turns 100 a second into 500.",
       focus: ["peak"],
       facts: [["100/s × 5", "500/s"]],
     },
     {
       title: "Check it a second way",
       short: "Cross-check",
-      text: "Guess differently and compare. If 20% of the day's requests land in the busiest hour, that hour runs at 1.73 million ÷ 3,600 ≈ 480 a second, which roughly agrees with the fivefold peak.",
+      text: "Guess differently and compare. If 20% of the day’s requests land in the busiest hour, that hour runs at 1.73 million ÷ 3,600 ≈ 480 a second, which roughly agrees with the fivefold peak.",
       focus: ["hour"],
       facts: [["8.64M × 20% ÷ 3,600", "≈ 480/s"], ["School portal: 60% in an hour", "14× average"]],
     },

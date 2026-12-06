@@ -110,7 +110,7 @@ export const statelessStage: StageScene = {
         { type: "packet", path: ["user", "lb", "webB"], label: "GET /account" },
         { type: "state", node: "webB", light: "on", with: true },
         { type: "packet", path: ["webB", "store"], label: "GET session" },
-        { type: "state", node: "store", detail: "~1 ms lookup" },
+        { type: "state", node: "store", detail: "about 1 ms lookup" },
         { type: "packet", path: ["store", "webB"], label: "session", kind: "response" },
         { type: "packet", path: ["webB", "lb", "user"], label: "200 OK · logged in", kind: "response" },
       ],

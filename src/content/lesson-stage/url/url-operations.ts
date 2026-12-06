@@ -6,7 +6,7 @@ export const urlOperationsStage: StageScene = {
   intro: "Watch redirects ride out cache and storage failures, then see creation guarded and analytics kept off the redirect path.",
   metrics: [{ id: "reads", label: "DB reads" }, { id: "redirects", label: "Redirects" }, { id: "clicks", label: "Click events" }],
   nodes: [
-    { id: "visitor", role: "client", label: "Visitors", detail: "open short links", at: [0, 0.9], opts: { many: true } },
+    { id: "visitor", role: "crowd", label: "Visitors", detail: "open short links", at: [0, 0.9] },
     { id: "redirect", role: "web", label: "Redirect service", detail: "stateless servers", at: [1, 0.9], opts: { many: true } },
     { id: "cache", role: "cache", label: "Mapping cache", detail: "2 nodes", at: [2, 0.9] },
     { id: "db", role: "database", label: "Mapping database", detail: "key → destination", at: [2, -0.6] },

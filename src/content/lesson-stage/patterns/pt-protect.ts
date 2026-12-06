@@ -150,11 +150,13 @@ export const ptProtectStage: StageScene = {
         {
           type: "stream", every: 140, with: true, routes: [
             { path: ["visitors", "shedder", "page"], w: 3 },
-            { path: ["shedder", "visitors"], w: 2, kind: "hot" },
+            { path: ["shedder", "visitors"], w: 2, kind: "quiet" },
           ],
         },
-        { type: "packet", path: ["shedder", "visitors"], label: "fast 503", kind: "hot" },
-        { type: "note", node: "shedder", text: "the rest: a fast 503", tone: "hot", with: true },
+        // shedding is the defense working, so its rejections are quiet with ink labels, as the breaker’s fail-fast above and
+        // pt-backpressure’s queue-full errors
+        { type: "packet", path: ["shedder", "visitors"], label: "fast 503", kind: "quiet" },
+        { type: "note", node: "shedder", text: "the rest: a fast 503", with: true },
         { type: "note", node: "page", text: "accepted work finishes", tone: "work", with: true },
       ],
     },
@@ -169,11 +171,11 @@ export const ptProtectStage: StageScene = {
         {
           type: "stream", every: 180, routes: [
             { path: ["visitors", "shedder", "page"], w: 2, kind: "work" },
-            { path: ["shedder", "visitors"], w: 2, kind: "hot" },
+            { path: ["shedder", "visitors"], w: 2, kind: "quiet" },
           ],
         },
         { type: "packet", path: ["visitors", "shedder"], label: "recs" },
-        { type: "packet", path: ["shedder", "visitors"], label: "503", kind: "hot" },
+        { type: "packet", path: ["shedder", "visitors"], label: "503", kind: "quiet" },
         { type: "note", node: "shedder", text: "recs shed first", with: true },
         { type: "packet", path: ["visitors", "shedder", "page"], label: "checkout", kind: "work" },
         { type: "note", node: "page", text: "checkout kept", tone: "work" },

@@ -52,7 +52,7 @@ export const multiDcStage: StageScene = {
         { type: "packet", path: ["dataA", "webA"], label: "committed", kind: "response" },
         { type: "packet", path: ["webA", "users"], label: "200 OK", kind: "response" },
         { type: "packet", path: ["dataA", "dataB"], label: "copy, async", kind: "work", gap: 500 },
-        { type: "state", node: "dataB", detail: "~1 s behind" },
+        { type: "state", node: "dataB", detail: "about 1 s behind" },
       ],
     },
     {
@@ -66,7 +66,7 @@ export const multiDcStage: StageScene = {
       events: [
         { type: "packet", path: ["dataA", "dataB"], label: "last 1 s of writes", kind: "hot", lost: true },
         { type: "state", nodes: ["webA", "dataA"], light: "idle", down: true, with: true },
-        { type: "state", node: "dataB", detail: "missing ~1 s" },
+        { type: "state", node: "dataB", detail: "missing about 1 s" },
         { type: "packet", path: ["users", "webA"], label: "GET /", kind: "hot", lost: true },
       ],
     },
