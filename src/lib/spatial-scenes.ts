@@ -1,17 +1,17 @@
-import { diagramScenes as scaling } from "../components/ArchitectureDiagram";
-import { diagramScenes as framework } from "../components/FrameworkDiagram";
-import { diagramScenes as estimation } from "../components/EstimationDiagram";
-import { diagramScenes as url } from "../components/UrlShortenerDiagram";
-import { diagramScenes as chat } from "../components/ChatDiagram";
-import { diagramScenes as youtube } from "../components/YouTubeDiagram";
-import { diagramScenes as notification } from "../components/NotificationDiagram";
-import { diagramScenes as rate } from "../components/RateLimiterDiagram";
-import { diagramScenes as feed } from "../components/NewsFeedDiagram";
-import { diagramScenes as autocomplete } from "../components/AutocompleteDiagram";
-import { diagramScenes as kv } from "../components/KeyValueDiagram";
-import { diagramScenes as foundation } from "../components/FoundationDiagram";
-import { diagramScenes as drive } from "../components/GoogleDriveDiagram";
-import { diagramScenes as crawler } from "../components/WebCrawlerDiagram";
+import { diagramScenes as scaling } from "../content/diagram-scenes/scaling";
+import { diagramScenes as framework } from "../content/diagram-scenes/framework";
+import { diagramScenes as estimation } from "../content/diagram-scenes/estimation";
+import { diagramScenes as url } from "../content/diagram-scenes/url";
+import { diagramScenes as chat } from "../content/diagram-scenes/chat";
+import { diagramScenes as youtube } from "../content/diagram-scenes/youtube";
+import { diagramScenes as notification } from "../content/diagram-scenes/notification";
+import rate from "../content/rate-diagrams.json";
+import { diagramScenes as feed } from "../content/diagram-scenes/news-feed";
+import { diagramScenes as autocomplete } from "../content/diagram-scenes/autocomplete";
+import kv from "../content/kv-diagrams.json";
+import { foundationScenes as foundation } from "../content/foundation-scenes";
+import drive from "../content/drive-diagrams.json";
+import crawler from "../content/crawler-diagrams.json";
 import { spatialScene } from "./spatial-model";
 
 const libraries: Record<string, { scenes: Record<string, unknown>; height: number }> = {

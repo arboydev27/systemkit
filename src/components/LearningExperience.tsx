@@ -45,24 +45,6 @@ import type { Chapter } from "@/content/chapters";
 import type { Question, Step } from "@/content/chapter";
 import type { DesignChallengeContent } from "@/content/design-challenge";
 
-// Each lesson loads only its own chapter's drawing code.
-const diagrams: Record<string, ComponentType<{ id: string; title?: string }>> = {
-  framework: dynamic(() => import("./FrameworkDiagram").then((module) => module.FrameworkDiagram)),
-  scaling: dynamic(() => import("./ArchitectureDiagram").then((module) => module.ArchitectureDiagram)),
-  estimation: dynamic(() => import("./EstimationDiagram").then((module) => module.EstimationDiagram)),
-  url: dynamic(() => import("./UrlShortenerDiagram").then((module) => module.UrlShortenerDiagram)),
-  chat: dynamic(() => import("./ChatDiagram").then((module) => module.ChatDiagram)),
-  youtube: dynamic(() => import("./YouTubeDiagram").then((module) => module.YouTubeDiagram)),
-  notification: dynamic(() => import("./NotificationDiagram").then((module) => module.NotificationDiagram)),
-  "rate-limiter": dynamic(() => import("./RateLimiterDiagram").then((module) => module.RateLimiterDiagram)),
-  "news-feed": dynamic(() => import("./NewsFeedDiagram").then((module) => module.NewsFeedDiagram)),
-  autocomplete: dynamic(() => import("./AutocompleteDiagram").then((module) => module.AutocompleteDiagram)),
-  "key-value": dynamic(() => import("./KeyValueDiagram").then((module) => module.KeyValueDiagram)),
-  "google-drive": dynamic(() => import("./GoogleDriveDiagram").then((module) => module.GoogleDriveDiagram)),
-  "web-crawler": dynamic(() => import("./WebCrawlerDiagram").then((module) => module.WebCrawlerDiagram)),
-};
-const SceneDiagram = dynamic(() => import("./FoundationDiagram").then((module) => module.FoundationDiagram));
-
 const lessonLabs: Record<string, ComponentType> = {
   "scaling/cache": dynamic(() => import("./CacheLab").then((module) => module.CacheLab)),
   "rate-limiter/rate-windows": dynamic(() => import("./labs/RateLimiterLab").then((module) => module.RateLimiterLab)),
@@ -72,7 +54,7 @@ const lessonLabs: Record<string, ComponentType> = {
 };
 const DesignChallenge = dynamic(() => import("./DesignChallenge").then((module) => module.DesignChallenge));
 
-export type LessonChapter = Pick<Chapter, "id" | "number" | "title" | "lessonLabel" | "diagramHeading" | "diagramHint" | "storageKey"> & {
+export type LessonChapter = Pick<Chapter, "id" | "number" | "title" | "lessonLabel" | "diagramHeading" | "storageKey"> & {
   steps: { id: string; title: string }[];
 };
 
@@ -83,11 +65,10 @@ function padded(index: number) {
 // A direct visit keeps the browser's default focus; moving between lessons starts at the new heading.
 let hasOpenedLesson = false;
 
-export function LearningExperience({ chapter, step, staged, questions, outline, nextChapter, challenge, related }: {
+export function LearningExperience({ chapter, step, questions, outline, nextChapter, challenge, related }: {
   chapter: LessonChapter;
   step: Step;
   /** The lesson plays as an animated stage instead of its chapter's drawing. */
-  staged: boolean;
   questions: Question[];
   outline: OutlineChapter[];
   nextChapter?: { id: string; title: string; firstStepId: string };
@@ -188,7 +169,6 @@ export function LearningExperience({ chapter, step, staged, questions, outline, 
   const canComplete = questions.length > 0 && correctCount === questions.length;
   const isLastLesson = activeIndex === steps.length - 1;
   const Lab = lessonLabs[`${chapter.id}/${step.id}`];
-  const Diagram = diagrams[chapter.id] ?? SceneDiagram;
 
   function selectQuestion(index: number) {
     setQuestionIndex(index);
@@ -374,7 +354,7 @@ export function LearningExperience({ chapter, step, staged, questions, outline, 
             <CopyLessonLink path={lessonHref(chapter.id, step.id)} />
           </div>
 
-          <div className={`lesson-heading ${staged ? "is-compact" : ""}`}>
+          <div className="lesson-heading is-compact">
             <div className="lesson-heading-main">
               <span className="eyebrow"><span className="eyebrow-line" /> LESSON {padded(activeIndex)} <span className="eyebrow-dot">·</span> {step.eyebrow.replace(/^\d+\s*·\s*/, "")}</span>
               <h1 ref={headingRef} tabIndex={-1}>{step.title}</h1>
@@ -383,8 +363,8 @@ export function LearningExperience({ chapter, step, staged, questions, outline, 
             <div className="lesson-number" aria-hidden="true">{padded(activeIndex)}</div>
           </div>
 
-          <DiagramView chapterId={chapter.id} diagramId={step.diagramId} heading={chapter.diagramHeading} hint={staged ? "Press play to watch it run, or step through it at your own pace." : chapter.diagramHint} stage={staged}>
-            {staged ? <StagePlayer chapter={chapter.id} id={step.diagramId} title={step.title} /> : <Diagram id={step.diagramId} title={step.title} />}
+          <DiagramView chapterId={chapter.id} diagramId={step.diagramId} heading={chapter.diagramHeading}>
+            <StagePlayer chapter={chapter.id} id={step.diagramId} title={step.title} />
           </DiagramView>
 
           {Lab ? <Lab /> : null}
