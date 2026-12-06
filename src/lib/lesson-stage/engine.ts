@@ -954,6 +954,12 @@ export function createStage(host: HTMLElement, scene: StageScene, options: Stage
       clearTransient();
       await transitionTo(model, tk);
       settleExtras(i);
+    } else if (narrow && reduce) {
+      // A message that rests on a phone under reduced motion found its place before the step had finished: a load pill
+      // that arrives later lifts that part's note under it. Lay what the step leaves out again against its end, as the
+      // re-pitch above does (unseen: nothing moves under reduced motion).
+      clearTransient();
+      settleExtras(i);
     }
     report();
   }
