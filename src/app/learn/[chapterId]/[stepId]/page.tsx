@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { chapters } from "@/content/chapters";
 import { challengeForLesson } from "@/content/challenges";
-import { hasStage } from "@/content/lesson-stage/staged";
 import { LearningExperience } from "@/components/LearningExperience";
 import { courseOutline, findLesson, relatedLessons } from "@/lib/lessons";
 import { lessonHref } from "@/lib/links";
@@ -55,11 +54,10 @@ export default async function LessonPage({ params }: Props) {
       key={`${chapterId}/${stepId}`}
       chapter={{
         id: chapter.id, number: chapter.number, title: chapter.title, lessonLabel: chapter.lessonLabel,
-        diagramHeading: chapter.diagramHeading, diagramHint: chapter.diagramHint, storageKey: chapter.storageKey,
+        diagramHeading: chapter.diagramHeading, storageKey: chapter.storageKey,
         steps: chapter.steps.map(({ id, title }) => ({ id, title })),
       }}
       step={step}
-      staged={hasStage(chapter.id, step.diagramId)}
       questions={chapter.questions.filter((question) => question.stepId === step.id)}
       outline={courseOutline}
       nextChapter={next ? { id: next.id, title: next.title, firstStepId: next.steps[0].id } : undefined}

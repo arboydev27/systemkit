@@ -7,7 +7,7 @@ import consensus from "./diagrams/consensus.json";
 import streams from "./diagrams/streams.json";
 import patterns from "./diagrams/patterns.json";
 
-// Every chapter drawn by FoundationDiagram, keyed by diagram id. Ids are unique across files.
+// The foundation chapters' lesson diagrams as data, keyed by diagram id; the 3D view builds its scenes from them. Ids are unique across files.
 export const foundationScenes = {
   ...foundation, ...ordinaryScale, ...storageEngines, ...replication, ...transactions, ...consensus, ...streams, ...patterns,
 };

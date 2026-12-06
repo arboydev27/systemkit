@@ -39,7 +39,6 @@ The build is a static site in `out/`, with no database or server. Vercel detects
 | `src/content/` | Chapters, lessons, questions, challenges, and labs. `chapters.ts` sets the teaching order. |
 | `src/lib/` | Tested logic: lab models, drills, progress, backup, the review schedule, and quiz rules |
 | `src/components/` | Lessons, diagrams, labs, and the pages outside a lesson |
-| `public/diagrams/` | Editable Excalidraw sources |
 
 Chapter, lesson, and question ids and storage keys must stay stable, because URLs and saved progress depend on them. Chapter order and numbers can change freely.
 

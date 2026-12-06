@@ -64,6 +64,10 @@ test("every lesson of Scale to a Million Users plays as a stage, in lesson order
   assert.deepEqual([...stagedLessons.scaling], scaling.steps.map((step) => step.diagramId));
 });
 
+test("every lesson in every chapter plays as a stage (lesson pages draw no other figure)", () => {
+  for (const chapter of chapters) for (const step of chapter.steps) assert.ok(hasStage(chapter.id, step.diagramId), `${chapter.id}/${step.id} has no stage`);
+});
+
 test("staged.ts and StagePlayer.tsx cover exactly the chapters in chapters.ts", () => {
   const ids = chapters.map((chapter) => chapter.id).toSorted();
   assert.deepEqual(Object.keys(stagedLessons).toSorted(), ids);

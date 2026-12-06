@@ -53,7 +53,7 @@ A design challenge asks the learner to transfer a chapter to a different product
 
 ## Diagrams for new chapters
 
-Each new chapter has `src/content/diagrams/<chapter-id>.json`, keyed by `diagramId`. Prefix diagram ids with a short chapter code so they stay unique across the site.
+Each new chapter has `src/content/diagrams/<chapter-id>.json`, keyed by `diagramId`. The 3D view builds its scene from it; the lesson's main figure is its stage in `src/content/lesson-stage/<chapter-id>/`. Prefix diagram ids with a short chapter code so they stay unique across the site.
 
 ```json
 {
@@ -70,8 +70,6 @@ Each new chapter has `src/content/diagrams/<chapter-id>.json`, keyed by `diagram
 ```
 
 `kind` is `flow` (each item leads to the next) or `comparison` (independent alternatives). Every scene has exactly 4 items. Item `title` is at most 20 characters, `detail` at most 28, and scene `title` at most 60. Never put meaning in a diagram that the lesson text does not also state.
-
-After changing a scene, run `node scripts/export-excalidraw.cjs` to regenerate its editable source in `public/diagrams/`.
 
 Teaching content for a new chapter's 3D view goes in `src/content/spatial-learning/<chapter-id>.ts`. It uses the `flowLesson` helper and exports `<camelCaseChapter>TeachingContent`, keyed by `diagramId`. Each lesson has 2 or 3 `points` and one `prediction`. Item numbers index into the scene's `items`. `semanticIds` are stable names for each item; reuse a name when the same thing appears in another lesson of the chapter, and never repeat one within a lesson.
 
