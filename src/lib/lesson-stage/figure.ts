@@ -44,9 +44,9 @@ export type FigureContext = {
   bob(id: string): void;
   /** A message pill like the ones packets ride, drawn over everything; move it through `o` and call `o.place(labelScale())`. */
   pill(label: string, kind: FlowKind): { o: Overlay; remove(): void };
-  /** Send a message along parts and their links exactly as a packet event does (trail, pill, ring on arrival), and,
-   * for reduced motion or a linked step, leave it resting where it arrives. */
+  /** Send a message along parts and their links exactly as a packet event does (trail, pill, ring on arrival). */
   message(path: string[], label: string, kind: FlowKind, tk: Token): Promise<void>;
+  /** Leave a message resting where it arrives, as a packet does under reduced motion; with motion it does nothing. */
   rest(path: string[], label: string, kind: FlowKind): void;
   /** How fast messages travel, in world units per ms, so a figure's messages keep the stage's pace. */
   speed: number;
