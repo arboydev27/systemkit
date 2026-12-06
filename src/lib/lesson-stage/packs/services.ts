@@ -77,10 +77,15 @@ const pack: Pack = {
         `<circle class="card" cx="${r2(px)}" cy="${r2(py)}" r="1.4"/>`;
     };
     const shelf = face(desk, "T", each(8, (k) => { const [x, y] = hole(k); return round(x + 14, y + 9, 0.9); }));
-    return halo(25) + desk.svg + shelf + face(desk, "L", plate(3, 3.6, 11, 3.8) + led(22, 5.5, 3) + screw(1.3, 1.3) + screw(26.7, 1.3)) +
+    const board = desk.svg + shelf + face(desk, "L", plate(3, 3.6, 11, 3.8) + led(22, 5.5, 3) + screw(1.3, 1.3) + screw(26.7, 1.3)) +
       face(desk, "R", each(4, (i) => slot(3.4 + i * 3.4, 2.6, 1.4, 5.6))) + panel.svg +
       face(panel, "L", each(8, (k) => round(4.4 + (k % 4) * 6.4, k < 4 ? 6 : 12.5, 1.5)) + plate(3, 15.4, 22, 2.8) + screw(1.3, 18.7) + screw(26.7, 18.7)) +
       held.map(cord).join("");
+    // `many`: a fleet of gateways, a second board behind the first and to its right, both smaller so the pair stays on
+    // its base (as a client's `many` does)
+    if (!o.many) return halo(25) + board;
+    const [bx, by] = iso(6, -13), [fx, fy] = iso(-6, 13);
+    return halo(25, 12, 3) + `<g transform="scale(.7)"><g transform="translate(${r2(bx)} ${r2(by)})">${board}</g><g transform="translate(${r2(fx)} ${r2(fy)})">${board}</g></g>`;
   },
 
   // A manifold: one flanged inlet into a header pipe on saddles, a row of outlets on top, each through a valve.
@@ -232,7 +237,7 @@ export default pack;
 
 /** Options worth seeing on the comparison sheet, per role (the first is how scenes usually show it). */
 export const samples: Partial<Record<StageRole, GlyphOptions[]>> = {
-  socket: [{ items: 3 }, { items: 0 }, { items: 1 }, { items: 8 }],
+  socket: [{ items: 3 }, { items: 0 }, { items: 1 }, { items: 8 }, { items: 3, many: true }],
   fanout: [{ count: 4 }, { count: 2 }, { count: 6 }],
   idgen: [{}],
   transcoder: [{ count: 3 }, { count: 1 }, { count: 2 }],

@@ -66,7 +66,7 @@ export const txWriteSkewStage: StageScene = {
       changes: ["+ Section 5 row, sold 99", "+ A holds the row lock", "+ B waits", "~ Sold 99 → 100"],
       events: [
         // The rewind comes first so the chips show this telling's numbers from the start. Section 5 rises as the two
-        // updates leave for it, not with the rewind: a show that starts with a rewind is undone when the rewind ends.
+        // updates leave for it.
         { type: "rewind" },
         { type: "show", nodes: ["s5"] },
         { type: "packet", path: ["a", "s5"], label: "sold + 1 if < 100", with: true },

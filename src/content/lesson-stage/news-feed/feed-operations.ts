@@ -165,7 +165,8 @@ export const feedOperationsStage: StageScene = {
         { type: "packet", path: ["queue", "fanout"], label: "post · 5M followers" },
         { type: "state", node: "fanout", light: "hot", tone: "hot", readout: "20,000/s · 250 s" },
         { type: "stream", every: 200, with: true, routes: [{ path: ["fanout", "inbox"], kind: "hot" }] },
-        { type: "state", node: "queue", light: "hot", tone: "hot", opts: { items: 4 }, gap: 600 },
+        // the queue shows its partitions here, the big post's one backed up (a hot partition)
+        { type: "state", node: "queue", light: "hot", tone: "hot", opts: { items: 1, count: 3, mark: 0 }, gap: 600 },
         // the wait on the Inboxes, not the Fanout queue: under reduced motion the big post rests over a queue note
         { type: "note", node: "inbox", text: "others 4+ min late", tone: "hot", with: true },
       ],
@@ -179,7 +180,7 @@ export const feedOperationsStage: StageScene = {
       changes: ["+ Test post every minute", "+ Seen after 40 s", "+ Sampled inboxes reconciled", "~ Fanout thresholds from activity"],
       events: [
         { type: "state", node: "reader", label: "Test follower", light: "on" },
-        { type: "state", node: "queue", light: "on", tone: "", opts: { items: 1 }, with: true },
+        { type: "state", node: "queue", light: "on", tone: "", opts: { items: 1, count: 1 }, with: true },
         { type: "state", node: "fanout", light: "on", tone: "", readout: "", with: true },
         { type: "state", nodes: ["inbox", "feed", "monitor", "api"], light: "on", with: true },
         { type: "note", node: "api", text: "test post every min", with: true },

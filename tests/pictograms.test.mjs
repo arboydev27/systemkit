@@ -81,7 +81,7 @@ test("the role check names unknown roles, options a role doesn't read and values
   const scene = (nodes, events = []) => ({ nodes, steps: [{ events }] });
   assert.deepEqual(roleProblems(scene([{ id: "a", role: "web", opts: { big: true, lead: true } }])), []);
   assert.match(roleProblems(scene([{ id: "a", role: "brokr" }])).join(), /unknown role "brokr" \(did you mean "broker"\?\)/);
-  assert.match(roleProblems(scene([{ id: "a", role: "queue", opts: { count: 3 } }])).join(), /option "count", which its drawing doesn't read/);
+  assert.match(roleProblems(scene([{ id: "a", role: "worker", opts: { count: 3 } }])).join(), /option "count", which its drawing doesn't read/);
   assert.match(roleProblems(scene([{ id: "a", role: "broker", opts: { count: 9 } }])).join(), /count to 9, outside 1-6/);
   assert.match(roleProblems(scene([{ id: "a", role: "broker", opts: { count: 3 } }], [{ type: "state", node: "a", opts: { mark: 3 } }])).join(), /step 1 event 1 sets "a" \(broker\) mark to 3, but it has 3 to pick from/);
   const tiny = { id: "t", intro: "x", nodes: [{ id: "a", role: "phone", label: "A", at: [0, 0] }, { id: "b", role: "gatway", label: "B", at: [1, 0] }], links: [{ from: "a", to: "b" }],

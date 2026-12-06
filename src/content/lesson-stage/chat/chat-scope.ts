@@ -110,7 +110,7 @@ export const chatScopeStage: StageScene = {
       events: [
         { type: "hide", nodes: ["ana", "benPhone", "benLaptop"] },
         { type: "show", nodes: ["users"] },
-        { type: "state", node: "gw", light: "on", label: "Gateway fleet", opts: { items: 8 } },
+        { type: "state", node: "gw", light: "on", label: "Gateway fleet", opts: { items: 8, many: true } },
         { type: "note", node: "users", text: "10% × 1.5 devices", with: true },
         { type: "note", node: "gw", text: "4.5M sockets", with: true },
       ],
