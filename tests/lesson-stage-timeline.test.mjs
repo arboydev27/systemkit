@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   BEAT_PX, MIN_LABEL, RAIL, along, barPaths, headBoxes, inside, labelScale, lanePoint, layoutBox, layoutTimeline, lerp, messageEnds, nowLine,
-  pillWidth, pillWidth2, placeLabels, restTelling, tellings, wrapText,
+  pillWidth, pillWidth2, placeLabels, restTelling, sleeveBox, tellings, wrapText,
 } from "../src/lib/lesson-stage/timeline-geometry.ts";
 import { applyEvent, initialModel, stepEvents } from "../src/lib/lesson-stage/model.ts";
 import { timelineSpan } from "../src/lib/lesson-stage/figure-model.ts";
@@ -288,4 +288,43 @@ test("a label's words split onto two lines at the space nearest their middle, ab
   assert.equal(wrapText("COMMIT"), null);
   assert.ok(pillWidth2("200, then 150", true) < pillWidth("200, then 150", true));
   assert.equal(pillWidth2("COMMIT", false), undefined);
+});
+
+test("a span's label keeps off the other sleeves on its own lifeline", () => {
+  // in the atomic update, B waits for the row lock and then holds it: two sleeves end to end on B's lifeline, and on a
+  // phone the second's label once rested over the first's end like a heading
+  const scene = txLostUpdateStage;
+  const key = (it) => `${it.kind}|${it.id}`;
+  const glyph = Object.fromEntries(Object.entries(ROLES).map(([role, info]) => [role, info.top]));
+  const parts = [...scene.nodes].sort((a, b) => a.at[0] - b.at[0]).map((n) => ({ id: n.id, top: top(glyph[n.role]), label: n.label, detail: n.detail ?? "", readout: 0 }));
+  for (const [w, h] of [[672, 498], [356, 588.8], [341, 464.89], [544, 398]]) {
+    const g = layoutTimeline({ narrow: w < 560, width: w, height: h, lanes: parts, span: timelineSpan(scene), beat: 1, pill: 79, ticks: [], unit: "", engine: engineScale });
+    for (const { items, nows } of tellings(scene, key)) {
+      const rests = restTelling(g, items, key, nows), end = Math.max(...nows.map((n) => n.t));
+      const spans = items.filter((it) => it.kind === "span");
+      for (const it of spans) {
+        const r = rests.get(key(it)), pad = 3 * g.s;
+        const words = { x0: r.box.x0 + pad, y0: r.box.y0 + pad, x1: r.box.x1 - pad, y1: r.box.y1 - pad };
+        for (const o of spans) {
+          if (o === it || o.node !== it.node) continue;
+          const b = sleeveBox(g, { key: key(o), lane: g.index[o.node], t0: o.t0, t1: o.t1 ?? end });
+          const over = Math.min(words.x1, b.x1) - Math.max(words.x0, b.x0) > 0.5 && Math.min(words.y1, b.y1) - Math.max(words.y0, b.y0) > 0.5;
+          assert.ok(!over, `${it.label} rests over ${o.label}'s sleeve on a ${w}x${h} stage`);
+        }
+      }
+    }
+  }
+});
+
+test("the flags of close marks on one lifeline read in their time order", () => {
+  for (const [w, h, narrow] of [[652, 484, false], [580, 400, false], [356, 589, true], [341, 467, true]]) {
+    const g = layoutTimeline(input(w, h, narrow));
+    for (const gap of [0.5, 0.75, 1]) {
+      // four long flags on the wallet's lifeline, closer together than a flag is long
+      const marks = [0, 1, 2, 3].map((i) => ({ kind: "mark", key: `k${i}`, at: lanePoint(g, "w", 1 + i * gap), w: 104, lane: 1 }));
+      const rests = placeLabels(g, marks, g.s, g.se, [], 4);
+      const when = marks.map((m) => { const b = rests.get(m.key).box; return g.across ? (b.x0 + b.x1) / 2 : (b.y0 + b.y1) / 2; });
+      for (let i = 1; i < when.length; i++) assert.ok(when[i] >= when[i - 1], `flag ${i} rests before flag ${i - 1} on a ${w}x${h} stage, marks ${gap} apart`);
+    }
+  }
 });
