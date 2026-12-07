@@ -5,6 +5,7 @@ import { loadScenePacks } from "./packs/index.ts";
 import { fills } from "./roles.ts";
 import { applyEvent, cloneModel, initialModel, linkKey, stateBefore, stepEvents, type Choices, type StageModel } from "./model";
 import { isFront, portSlot, routeLinks, rounded, type Face, type Rect, type RouteNode } from "./routing";
+import { holds, sameView } from "./camera";
 import { leavesFrame, phoneRows } from "./phone-frame";
 import type { Figure, FigureContext, FigureFactory, Growth } from "./figure";
 import type { FlowKind, PacketEvent, Place, StageEvent, StageRole, StageScene, StreamEvent } from "./types";
@@ -387,9 +388,14 @@ export function createStage(host: HTMLElement, scene: StageScene, options: Stage
   let following = false;
   // where the current step settles: its model (for this step and these choices) and the routes its links end on
   let endFor = "", endModel: StageModel | null = null, endKey = "", endPlan = new Map<number, string>();
+  /** The zoom a playing step settles at (its frame opened directly) while the camera frames its start as well, on a wide
+   * screen (a phone's rows are spaced for the start too until the step settles, so its routes there are planned as
+   * they stand). */
+  let endZoom: number | null = null;
   /** The routes the current step settles on, at zoom s: while the step plays, each link keeps to the route it ends on
-   * where it can, rather than changing course as notes, load pills and other parts come and go around it; and a step
-   * played through ends on the routes it shows when opened directly. */
+   * where it can, rather than changing course as notes, load pills and other parts come and go around it, or as the
+   * camera, having framed the step's start too, settles on its end; and a step played through ends on the routes it
+   * shows when opened directly. */
   function endRoutes(s: number): { key: string; plan?: Map<number, string> } {
     if (cur < 0) return { key: "" };
     const which = JSON.stringify([cur, choices]);
@@ -404,7 +410,7 @@ export function createStage(host: HTMLElement, scene: StageScene, options: Stage
     const live = linkEls.filter((L) => pos[L.a] && pos[L.b] && (linkWanted(L) || (L.drawn > 0 && shown[L.a].visible && shown[L.b].visible)));
     // the shapes come from where the parts are headed, at the zoom the camera is headed for, keeping where they can to
     // the routes the step ends on
-    const sGoal = ovs(heading?.k ?? view.k), end = endRoutes(sGoal);
+    const sGoal = ovs(heading?.k ?? view.k), end = endRoutes(ovs(endZoom ?? heading?.k ?? view.k));
     const goal = routesFor(model, live, (id) => (pos[id] ? spot(id, model) : undefined), sGoal, undefined, false, end.plan);
     const gk = JSON.stringify([goal.nodes, goal.links, narrow, fmt(sGoal), end.key]);
     if (gk !== planKey) { planKey = gk; plan = new Map(goal.run().map((r) => [r.id, r.shape])); }
@@ -771,19 +777,38 @@ export function createStage(host: HTMLElement, scene: StageScene, options: Stage
   }
   let camRun = 0;
   let heading: { k: number; x: number; y: number; boost: number } | null = null;
+  /** Whether a step's start fits the frame its end is shown in (the frame it has opened directly): framed at that zoom,
+   * everything where the step starts lies inside it, and on a phone the rows spaced for the end alone hold the start's
+   * parts as well as spacing them for both would, with a growing figure taking the same room. */
+  function startFits(list: string[] | undefined, end: StageModel, start: StageModel, notes: Set<string>) {
+    const framed = list && list.length ? list : ids;
+    const t = fit(framed, end, undefined, notes), box = keepBox(t), saved = { ...pitch }, was = trying;
+    const fits = (() => {
+      try {
+        trying = NONE;
+        if (narrow && pitchMoved(pitchFor(framed, [end, start], t.k, notes), t.pitch)) return false;
+        Object.assign(pitch, t.pitch);
+        if (!holds(box, bounds(framed, start, t.k, notes), 0.5)) return false;
+      } finally { trying = was; Object.assign(pitch, saved); }
+      if (!growing()) return true;
+      const alone = growIn(t, t.k, framed, end, undefined, notes), both = growIn(t, t.k, framed, end, start, notes);
+      return both.ok && Math.abs(alone.boost - both.boost) < 0.005 && !pitchMoved(alone.pitch, both.pitch);
+    })();
+    return { fits, k: t.k };
+  }
   const pitchMoved = (a: typeof pitch, b: typeof pitch) => narrow && (Math.abs(a.tier - b.tier) > 1 || Math.abs(a.lane - b.lane) > 1
     || a.rows.length !== b.rows.length || a.rows.some(([t, e], i) => t !== b.rows[i][0] || Math.abs(e - b.rows[i][1]) > 1));
   /** Frames these parts; says whether a phone's spacing between rows and columns changed, which the parts' places
-   * follow only once something moves them there. */
-  function cameraTo(list: string[] | null | undefined, m: StageModel, instant = false, also?: StageModel, notes?: Set<string>): boolean {
+   * follow only once something moves them there. The camera stays where it is if that already holds them, unless `exact`:
+   * then it frames them just as a step opened directly does. */
+  function cameraTo(list: string[] | null | undefined, m: StageModel, instant = false, also?: StageModel, notes?: Set<string>, exact = false): boolean {
     const framed = list && list.length ? list : ids;
     const target = fit(framed, m, also, notes);
     const was = { ...pitch }, repitched = pitchMoved(target.pitch, pitch);
     Object.assign(pitch, target.pitch);
-    if (!instant && !repitched) {
-      const v = heading ?? view, pd = pads(), b = target.b;
-      const inside = b.x0 >= v.x + pd.x / v.k && b.x1 <= v.x + (view.W - pd.x) / v.k && b.y0 >= v.y + pd.top / v.k && b.y1 <= v.y + (view.H - pd.bottom) / v.k;
-      if (inside && v.k / target.k > 0.84 && v.k / target.k < 1.2) {
+    if (!instant && !repitched && !exact) {
+      const v = heading ?? view;
+      if (holds(keepBox(v), target.b) && v.k / target.k > 0.84 && v.k / target.k < 1.2) {
         if (!growing()) return repitched;
         // the camera stays: a growing figure takes what this view holds (labels drawn at this view's zoom are larger in
         // the world than at the frame's, so it takes no more than it was found to have room for); a fuller layout that
@@ -803,6 +828,8 @@ export function createStage(host: HTMLElement, scene: StageScene, options: Stage
       boost = g.boost;
     }
     const moved = narrow && (repitched || pitchMoved(was, pitch));
+    // already there, or on its way there: the run under way carries on
+    if (!instant && !reduce && sameView(heading ?? view, { ...target, boost })) return moved;
     const run = ++camRun;
     heading = { k: target.k, x: target.x, y: target.y, boost };
     if (instant || reduce) { setView(heading); heading = null; return moved; }
@@ -1175,13 +1202,18 @@ export function createStage(host: HTMLElement, scene: StageScene, options: Stage
       for (const id of logsNow) if (end.logs?.[id]?.visible && start.logs?.[id] && !start.logs[id].visible) start.logs[id].visible = true;
       if (steps[i].events[0]?.type === "rewind") applyEvent(start, steps[i].events[0]);
     }
-    // frame where the step starts and where it ends, so nothing moving in from outside is cut off
-    cameraTo(frameOf(i), end, false, start, notesOf(i));
+    // The step plays in the frame it ends in, the one it shows when opened directly, if where it starts fits there too.
+    // If not, the camera frames where it starts and where it ends, so nothing moving in from outside is cut off, and
+    // settles on its end's frame once it has played: either way a step ends on the picture (the zoom, and the routes
+    // its links take at that zoom) it shows opened directly.
+    const list = frameOf(i), notes = notesOf(i), { fits, k } = startFits(list, end, start, notes);
+    endZoom = narrow ? null : k;
+    cameraTo(list, end, false, fits ? undefined : start, notes, fits);
     await transitionTo(start, tk);
     await after(reduce ? 0 : 260, tk);
     await runEvents(stepEvents(scene, i, choices), tk);
     settled = true;
-    if (cameraTo(frameOf(i), end, false, undefined, notesOf(i))) {
+    if (cameraTo(list, end, false, undefined, notes, true)) {
       // The phone's spacing for the step's end differs from the spacing it opened with (which also made room for the
       // start): move the parts to it with the camera, then put back what the step leaves, as its link draws it.
       clearTransient();
@@ -1249,7 +1281,7 @@ export function createStage(host: HTMLElement, scene: StageScene, options: Stage
     reset() {
       token.dead = true;
       const tk = (token = { dead: false });
-      cur = -1; autoPlay = false; ended = false; looping = false; settled = true; setPaused(false);
+      cur = -1; autoPlay = false; ended = false; looping = false; settled = true; setPaused(false); endZoom = null;
       clearTransient(); setFocus(undefined); report();
       const m = initialModel(scene);
       cameraTo(null, m);
@@ -1260,11 +1292,11 @@ export function createStage(host: HTMLElement, scene: StageScene, options: Stage
       if (step !== cur || !steps[step].control) return;
       token.dead = true;
       const tk = (token = { dead: false });
-      autoPlay = false; looping = false; ended = false; setPaused(false);
+      autoPlay = false; looping = false; ended = false; setPaused(false); endZoom = null;
       clearTransient();
       settled = true;
       const end = stateBefore(scene, step + 1, choices);
-      cameraTo(frameOf(step), end, false, undefined, notesOf(step));
+      cameraTo(frameOf(step), end, false, undefined, notesOf(step), true);
       report();
       (async () => {
         await transitionTo(end, tk);
@@ -1277,7 +1309,7 @@ export function createStage(host: HTMLElement, scene: StageScene, options: Stage
     show(i: number) {
       token.dead = true;
       token = { dead: false };
-      cur = i; ended = false; autoPlay = false; looping = false; setPaused(false);
+      cur = i; ended = false; autoPlay = false; looping = false; setPaused(false); endZoom = null;
       clearTransient(); setFocus(steps[i].focus);
       settled = true;
       const end = stateBefore(scene, i + 1, choices);
@@ -1307,6 +1339,7 @@ export function createStage(host: HTMLElement, scene: StageScene, options: Stage
       // a phone's stage of another size may hold a growing figure's fuller layout where it didn't, or not where it did
       const r = host.getBoundingClientRect();
       if (growing() && `${Math.round(r.width)}x${Math.round(r.height)}` !== settledFor) settleFuller();
+      endZoom = null;
       cameraTo(cur >= 0 ? frameOf(cur) : null, cur >= 0 ? stateBefore(scene, cur + 1, choices) : model, true, undefined, cur >= 0 ? notesOf(cur) : undefined);
       for (const id of ids) pos[id] = spot(id, model);
       setView(view);
