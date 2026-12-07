@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   BEAT_PX, MIN_LABEL, RAIL, along, barPaths, headBoxes, inside, labelScale, lanePoint, layoutBox, layoutTimeline, lerp, messageEnds, nowLine,
-  pillWidth, placeLabels, restTelling, tellings,
+  pillWidth, pillWidth2, placeLabels, restTelling, tellings, wrapText,
 } from "../src/lib/lesson-stage/timeline-geometry.ts";
 import { applyEvent, initialModel, stepEvents } from "../src/lib/lesson-stage/model.ts";
 import { timelineSpan } from "../src/lib/lesson-stage/figure-model.ts";
@@ -280,4 +280,12 @@ test("the time axis, its unit included, keeps inside the frame on a phone", () =
   const box = layoutBox(g, g.s, g.se), first = g.cross.a;
   // "40 ms" is printed right-aligned just left of the first lifeline
   assert.ok(first - RAIL.w / 2 - "40 ms".length * 6.3 * g.s >= box.x0, "the last time and its unit fit");
+});
+
+test("a label's words split onto two lines at the space nearest their middle, about half as wide", () => {
+  assert.deepEqual(wrapText("holds row lock"), ["holds", "row lock"]);
+  assert.deepEqual(wrapText("waits for lock"), ["waits", "for lock"]);
+  assert.equal(wrapText("COMMIT"), null);
+  assert.ok(pillWidth2("200, then 150", true) < pillWidth("200, then 150", true));
+  assert.equal(pillWidth2("COMMIT", false), undefined);
 });

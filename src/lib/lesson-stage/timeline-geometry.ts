@@ -91,6 +91,16 @@ const readoutWidth = (chars: number) => 16 + chars * 6.5;
 export const pillWidth = (label: string, dot: boolean) => Math.round((dot ? 26 : 16) + label.length * 6.3);
 /** A span label's width on screen. */
 export const spanLabelWidth = (label: string) => Math.round(label.length * 6.4 + 4);
+/** Words split onto two lines at the space nearest their middle, or null when there is no space to split at. */
+export function wrapText(text: string): [string, string] | null {
+  const mid = text.length / 2;
+  let at = -1;
+  for (let i = 0; i < text.length; i++) if (text[i] === " " && (at < 0 || Math.abs(i - mid) < Math.abs(at - mid))) at = i;
+  return at > 0 ? [text.slice(0, at), text.slice(at + 1)] : null;
+}
+/** How wide a pill (or a span's label) is with its words on two lines, or undefined when they don't split. */
+export const pillWidth2 = (text: string, dot: boolean) => { const w = wrapText(text); return w ? Math.max(pillWidth(w[0], dot), pillWidth(w[1], dot)) : undefined; };
+export const spanLabelWidth2 = (text: string) => { const w = wrapText(text); return w ? Math.max(spanLabelWidth(w[0]), spanLabelWidth(w[1])) : undefined; };
 
 // ---------- the rails ----------
 /** A rail's top face, across (screen units), and how thick it stands. */
@@ -348,10 +358,10 @@ export type LabelSpec =
   /** A message's pill rests on its line from `a` to `b` (its drawn end), as near the middle as it can. */
   | { kind: "message"; key: string; seq?: number; a: Pt; b: Pt; w: number; dup?: boolean }
   /** A mark's pill hangs off its dot on lifeline `lane`. */
-  | { kind: "mark"; key: string; seq?: number; at: Pt; w: number; lane: number }
+  | { kind: "mark"; key: string; seq?: number; at: Pt; w: number; lane: number; w2?: number }
   /** A span's label sits by its start. `seq` is each one's place in its telling, so only the now lines it lives with
    * count (see `Now`). */
-  | { kind: "span"; key: string; seq?: number; at: Pt; w: number; lane: number };
+  | { kind: "span"; key: string; seq?: number; at: Pt; w: number; lane: number; w2?: number };
 export type Resting = {
   key: string;
   /** The label's middle (message, mark) or the end it is anchored by (span), and the box it covers. */
@@ -363,6 +373,8 @@ export type Resting = {
   stem?: Pt;
   /** For a span label, its text anchor. */
   anchor?: "start" | "middle" | "end";
+  /** On two lines (a phone's narrow lifelines): the words split at the space nearest their middle (`wrapText`). */
+  wrap?: boolean;
   /** A message whose pill says the same as another's sent or received at the same moment, and finds no clear place: it
    * rides while it travels but does not stay, and the first of them speaks for all. */
   hidden?: boolean;
@@ -432,7 +444,10 @@ export function placeLabels(g: Layout, specs: LabelSpec[], s: number, se: number
     for (const b of tags) sc += area(grown(box, 8 * s - pad), b) * 0.5;
     const wide = grown(box, more);
     slots.forEach((o, i) => { if (i !== self && !o.hidden) sc += on(o.pick.box) + area(wide, grown(o.pick.box, more)) * 0.3; });
-    rails.forEach((b, i) => { if (i !== lane) sc += area(box, b) * 0.6; });
+    // on a phone a mark's or span's label across a neighbour's rail reads as that lifeline's, and two lines give it room
+    // to avoid one (a message's pill belongs to no lifeline, and keeps the old weight)
+    const railCost = g.across || kind === "message" ? 0.6 : 1.5;
+    rails.forEach((b, i) => { if (i !== lane) sc += area(box, b) * railCost; });
     // a line under a label reads as crossed out: what counts is how much of it the label hides (it may pass close by)
     const near = grown(box, s - pad);
     for (const l of lines) if (l.key !== line) { const len = inside(near, l.a, l.b); if (len > 0) sc += (12 + len) * 8 * s; }
@@ -469,6 +484,9 @@ export function placeLabels(g: Layout, specs: LabelSpec[], s: number, se: number
     slots[self].pick = best(self).pick;
   };
   const boxAt = (x: number, y: number, hw: number, h: number): Box => ({ x0: x - hw - pad, y0: y - h - pad, x1: x + hw + pad, y1: y + h + pad });
+  /** A two-line place is offered only where it keeps off every part and every message line of the telling: it is there to
+   * make room, not to take a part's or hide a line. */
+  const offParts = (c: Resting) => !solid.some((b) => area(c.box, b) > 0.5) && !lines.some((l) => inside(grown(c.box, s - pad), l.a, l.b) > 0);
   for (const sp of specs) {
     const hw = (sp.w / 2) * s;
     if (sp.kind === "message") {
@@ -514,6 +532,18 @@ export function placeLabels(g: Layout, specs: LabelSpec[], s: number, se: number
         for (const side of sides) put(30, beside(side, 0, stem + 14 * s));
         // and further under (over) it on a longer stem
         for (const far of [14, 26]) for (const y of [below + far * s, above - far * s]) for (const dx of [0, ...sides.map((side) => side * Math.max(0, lean))]) put(26 + far, hang(dx, y));
+        // a long flag can take two lines, about half as wide, so it fits beside its own lifeline rather than lying across
+        // the next one: beside the dot, or hung under (over) it
+        if (sp.w2 !== undefined && sp.w2 < sp.w) {
+          const hw2 = (sp.w2 / 2) * s, hh2 = 18 * s;
+          const at2 = (x: number, y: number, st?: Pt): Resting => ({ key: sp.key, at: { x, y }, ...(st ? { stem: st } : {}), wrap: true, box: boxAt(x, y, hw2, hh2) });
+          const beside2 = (side: number) => { const x = p.x + side * (RAIL.w / 2 + stem + hw2); return at2(x, p.y, { x: x - side * hw2, y: p.y }); };
+          const put2 = (pref: number, c: Resting) => { if (offParts(c)) put(pref, c); };
+          for (const side of sides) put2(8, beside2(side));
+          const below2 = p.y + 4 * s + stem + hh2, above2 = p.y - 4 * s - stem - hh2;
+          for (const y of [below2, above2]) put2(24, at2(p.x, y, { x: p.x, y: y < p.y ? y + hh2 : y - hh2 }));
+          for (const far of [14, 26]) for (const y of [below2 + far * s, above2 - far * s]) put2(30 + far, at2(p.x, y, { x: p.x, y: y < p.y ? y + hh2 : y - hh2 }));
+        }
       }
       choose(sp, cands, undefined, sp.lane);
     } else {
@@ -537,6 +567,17 @@ export function placeLabels(g: Layout, specs: LabelSpec[], s: number, se: number
         for (const side of sides) put(0, beside(side, h)), put(6, beside(side, h + 7 * s));
         put(10, label(p.x, p.y - 6 - h, "middle"));
         for (const side of sides) put(16, beside(side, -h - 2 * s)), put(24, beside(side, h + 15 * s)), put(40, beside(side, h + 30 * s));
+        // or on two lines, about half as wide, beside the sleeve (over its start a second line would reach the part's head)
+        if (sp.w2 !== undefined && sp.w2 < sp.w) {
+          const w2 = sp.w2 * s, h2 = 14 * s;
+          const label2 = (x: number, y: number, anchor: "start" | "middle" | "end"): Resting => {
+            const x0 = anchor === "start" ? x : anchor === "end" ? x - w2 : x - w2 / 2;
+            return { key: sp.key, at: { x, y }, anchor, wrap: true, box: { x0: x0 - pad, y0: y - h2 - pad, x1: x0 + w2 + pad, y1: y + h2 + pad } };
+          };
+          const put2 = (pref: number, c: Resting) => { if (offParts(c)) put(pref, c); };
+          for (const side of sides) put2(8, label2(p.x + side * off, p.y + h2, side > 0 ? "start" : "end"));
+          for (const side of sides) put2(20, label2(p.x + side * off, p.y - h2 - 2 * s, side > 0 ? "start" : "end"));
+        }
       }
       choose(sp, cands, undefined, sp.lane);
     }
@@ -610,8 +651,8 @@ export function labelSpecs(g: Layout, items: TimelineItem[], key: (it: TimelineI
       said.add(out).add(back);
       return [{ kind: "message", key: key(it), seq, a: e.a, b: e.b, w: pillWidth(it.label, it.flow !== "request"), dup }];
     }
-    if (it.kind === "mark") return [{ kind: "mark", key: key(it), seq, at: lanePoint(g, it.node, it.t), w: pillWidth(it.text, !!it.tone), lane: g.index[it.node] ?? 0 }];
-    return it.label ? [{ kind: "span", key: key(it), seq, at: lanePoint(g, it.node, it.t0), w: spanLabelWidth(it.label), lane: g.index[it.node] ?? 0 }] : [];
+    if (it.kind === "mark") return [{ kind: "mark", key: key(it), seq, at: lanePoint(g, it.node, it.t), w: pillWidth(it.text, !!it.tone), lane: g.index[it.node] ?? 0, w2: pillWidth2(it.text, !!it.tone) }];
+    return it.label ? [{ kind: "span", key: key(it), seq, at: lanePoint(g, it.node, it.t0), w: spanLabelWidth(it.label), lane: g.index[it.node] ?? 0, w2: spanLabelWidth2(it.label) }] : [];
   });
 }
 // a span's label has only a few places by its sleeve, a mark's flag many around its dot
