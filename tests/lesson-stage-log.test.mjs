@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { LOG, capacity, packPointers, packTop, rowGap, rowLayout, rowMetrics, stack, tileWidth, topBaseline, topHeight, trayDepth } from "../src/lib/lesson-stage/log-geometry.ts";
+import { LOG, capacity, packPointers, packTop, recordLines, rowGap, rowLayout, rowMetrics, splitWords, stack, tileWidth, topBaseline, topHeight, trayDepth, wrappedTileWidth } from "../src/lib/lesson-stage/log-geometry.ts";
 
 const rec = (offset, text, seg = 0, extra = {}) => ({ offset, text, seg, ...extra });
 const log = (records, extra = {}) => ({ records, next: records.length ? records[records.length - 1].offset + 1 : 0, seg: records.length ? records[records.length - 1].seg : 0, sorted: false, cursors: [], brackets: [], ...extra });
@@ -153,4 +153,48 @@ test("watermarks and brackets in a row get lanes that keep their names apart", (
   assert.ok(l.lane !== b.lane || lineSpan[1] + 6 <= nameSpan[0] || nameSpan[1] + 6 <= lineSpan[0], "names overlap");
   assert.ok(!(l.lane > b.lane && l.x > nameSpan[0] - 3 && l.x < nameSpan[1] + 3), "the line crosses the bracket's name");
   assert.equal(row.topLanes, Math.max(l.lane, b.lane) + 1);
+});
+
+test("on a phone with room, records may take two lines: tiles narrow to the longest line, and only what overflows splits", () => {
+  assert.deepEqual(splitWords("8841 shipped"), ["8841", "shipped"]);
+  assert.deepEqual(splitWords("acct 5 +$15"), ["acct 5", "+$15"]);
+  assert.equal(splitWords("12:00:08"), null);
+  // the longest line, or a word that doesn't split
+  assert.equal(wrappedTileWidth(["f2 r8 edit", "f8 r3 edit"]), tileWidth(["f2 r8"]));
+  assert.equal(wrappedTileWidth(["f2 r8 edit", "delivered"]), tileWidth(["delivered"]));
+  const w = wrappedTileWidth(["8841 shipped", "8850 new"]);
+  assert.deepEqual(recordLines("8841 shipped", w, true), ["8841", "shipped"]);
+  assert.deepEqual(recordLines("7 del", w, true), ["7 del"]);
+  assert.deepEqual(recordLines("8841 shipped", w, false), ["8841 shipped"]);
+  // narrower tiles fit more of them in the same strip
+  assert.ok(capacity(305, w, 0, 26, 5) > capacity(305, tileWidth(["8841 shipped"]), 0, 26, 5));
+  // a tile with two lines stands taller by a line; the rest of the row moves down with it
+  const one = rowMetrics(1, 1, 0), two = rowMetrics(1, 1, 0, 2);
+  assert.equal(two.tileH - one.tileH, LOG.line);
+  assert.equal(two.rulerY - one.rulerY, LOG.line);
+  assert.equal(rowMetrics(0, 1, 0, 2).tileH, rowMetrics(0, 1, 0).tileH);
+});
+
+test("a log's name as a heading keeps the first lane over the tray's left end, and the others pack around it", () => {
+  // alone, it takes a lane of its own
+  const solo = rowLayout(log([rec(0, "a"), rec(1, "b")]), { ...opts, head: 40 });
+  assert.equal(solo.topLanes, 1);
+  assert.equal(rowLayout(log([rec(0, "a"), rec(1, "b")]), opts).topLanes, 0);
+  // a bracket far to the right shares it; one over the left end goes up a lane
+  const far = packTop([], [{ x0: 150, x1: 250, w: 40 }], 40);
+  assert.equal(far.count, 1);
+  assert.deepEqual(far.brackets, [0]);
+  const near = packTop([], [{ x0: 0, x1: 60, w: 50 }], 40);
+  assert.equal(near.count, 2);
+  assert.deepEqual(near.brackets, [1]);
+  // a watermark's line may not run down through the heading from a lane above it: the heading goes up instead
+  const line = packTop([{ x: 20, w: 30 }], [], 40);
+  assert.equal(line.lines[0].lane, 0);
+  assert.equal(line.head, 1);
+  assert.equal(far.head, 0);
+  // the heading counts toward how far the row reaches
+  const wide = rowLayout(log([rec(0, "a")]), { ...opts, head: 300 });
+  assert.equal(wide.reach, LOG.padX + 300);
+  // a folded row has no heading
+  assert.equal(rowLayout(log([rec(0, "a")]), { ...opts, head: 40, folded: true }).topLanes, 0);
 });

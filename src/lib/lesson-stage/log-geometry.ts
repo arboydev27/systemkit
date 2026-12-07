@@ -11,16 +11,36 @@ export const LOG = {
   mono: 6.32, small: 6.02, sans: 6.15, name: 7.1,
   tileH: 19, band: 3.5, gap: 4, padX: 5, padTop: 3, padBot: 2.5,
   ruler: 13.5, segGap: 12, ellipsis: 15, topLane: 19, topLane2: 14, lane: 13, rowGap: 6, labelGap: 9,
+  /** A record on two lines: its second line's baseline under its first, and as much more height for its tile. */
+  line: 11.5,
+  /** Room beside a record's words in its tile, both sides together: as a rule, and where a phone's strip is short of room. */
+  pad: 14, padTight: 10,
   /** How far a tray's top and its right end recede, up the floor's diagonal like a base's faces. */
   depth: 8,
   /** A row folded down to a sliver: its records show as bars, without words, and its readers as small carets. */
   thin: { tileH: 3.5, band: 1, padTop: 2.2, padBot: 1.8, ruler: 2.5, rowGap: 4, lane: 2.5 },
 };
 
-/** How wide each record tile is for these words: enough for the longest. */
-export function tileWidth(texts: string[]): number {
+/** How wide each record tile is for these words: enough for the longest, with `pad` of room beside them (less in a
+ * phone's fuller strip, see log.ts). */
+export function tileWidth(texts: string[], pad: number = LOG.pad): number {
   const most = texts.reduce((n, t) => Math.max(n, t.length), 0);
-  return Math.round(Math.min(104, Math.max(44, 14 + most * LOG.mono)));
+  return Math.round(Math.min(104, Math.max(44, pad + most * LOG.mono)));
+}
+/** Words split onto two lines at the space nearest their middle, or null when there is no space to split at (as a
+ * timeline's labels split: timeline-geometry's wrapText, kept apart so a log doesn't load the timeline's module). */
+export function splitWords(text: string): [string, string] | null {
+  const mid = text.length / 2;
+  let at = -1;
+  for (let i = 0; i < text.length; i++) if (text[i] === " " && (at < 0 || Math.abs(i - mid) < Math.abs(at - mid))) at = i;
+  return at > 0 ? [text.slice(0, at), text.slice(at + 1)] : null;
+}
+/** How wide each tile is when records may take two lines: enough for the longest line, or for words that don't split. */
+export const wrappedTileWidth = (texts: string[], pad: number = LOG.pad) => tileWidth(texts.flatMap((t) => splitWords(t) ?? [t]), pad);
+/** A record's words as a tile `tileW` wide shows them: on one line where they fit, else on two where they split. */
+export function recordLines(text: string, tileW: number, wrap: boolean, pad: number = LOG.pad): string[] {
+  if (!wrap || tileWidth([text], pad) <= tileW) return [text];
+  return splitWords(text) ?? [text];
 }
 /** A log's name, as wide as it is drawn. */
 export const nameWidth = (label: string) => Math.ceil(label.length * LOG.name);
@@ -47,6 +67,8 @@ export type Row = {
   width: number; reach: number;
   /** How many lanes the pointer cursors take under the ruler, and the names of watermarks and brackets over the tray. */
   lanes: number; topLanes: number;
+  /** The lane over the tray its name stands in, as a heading (see RowOptions.head). */
+  headLane: number;
 };
 export type RowOptions = {
   tileW: number; cap: number; slotW: number;
@@ -54,6 +76,8 @@ export type RowOptions = {
   trayW?: number;
   /** A folded row: its records are bars without words, so it needs no ellipsis before them. */
   folded?: boolean;
+  /** The log's name as a heading over the tray's left end (on a phone, where its column would cost a record): its width. */
+  head?: number;
 };
 
 /** The tiles, tray pieces, cursors and brackets of one log, left to right from x = 0. */
@@ -119,12 +143,13 @@ export function rowLayout(log: Pick<LogState, "records" | "next" | "seg" | "sort
     const a = before && ell ? ell : inside[0], z = inside[inside.length - 1] ?? (before ? ell : undefined);
     if (a && z) spans.push({ b, x0: a.x, x1: z.x + z.w });
   }
-  const top = packTop(lineAt.map((l) => ({ x: l.x, w: l.c.label ? l.c.label.length * LOG.sans : 0 })), spans.map((b) => ({ x0: b.x0, x1: b.x1, w: b.b.label.length * LOG.sans })));
+  const head = !o.folded && o.head ? o.head : 0;
+  const top = packTop(lineAt.map((l) => ({ x: l.x, w: l.c.label ? l.c.label.length * LOG.sans : 0 })), spans.map((b) => ({ x0: b.x0, x1: b.x1, w: b.b.label.length * LOG.sans })), head);
   const lines: Line[] = lineAt.map((l, i) => ({ id: l.c.id, x: l.x, label: l.c.label, tone: l.c.tone, lane: top.lines[i].lane, side: top.lines[i].side }));
   const brackets: Bracket[] = spans.map((b, i) => ({ id: b.b.id, x0: b.x0, x1: b.x1, label: b.b.label, tone: b.b.tone, lane: top.brackets[i] }));
   const reach = Math.max(width, ...pointers.map((p) => p.x1), ...lines.map((l) => (l.side > 0 ? l.x + 4 + l.label.length * LOG.sans : l.x + 2)),
-    ...brackets.map((b) => (b.x0 + b.x1) / 2 + (b.label.length * LOG.sans) / 2));
-  return { cells, pieces, pointers, lines, brackets, elided: start, width, reach, lanes: count, topLanes: top.count };
+    ...brackets.map((b) => (b.x0 + b.x1) / 2 + (b.label.length * LOG.sans) / 2), head ? LOG.padX + head : 0);
+  return { cells, pieces, pointers, lines, brackets, elided: start, width, reach, lanes: count, topLanes: top.count, headLane: top.head };
 }
 export const pointerWidth = (c: Pick<LogCursor, "label">) => (c.label ? c.label.length * LOG.sans + 2 : 0);
 
@@ -153,17 +178,19 @@ export function packPointers(list: { x: number; w: number; cell?: number }[]): {
 }
 
 /** Lanes over the tray for the names of watermarks (beside their line, right where they can) and brackets (centred
- * over them), so the fewest lanes hold them without overlapping, and no name sits across another watermark's line. */
-export function packTop(lines: { x: number; w: number }[], brackets: { x0: number; x1: number; w: number }[]): { lines: { lane: number; side: 1 | -1 }[]; brackets: number[]; count: number } {
-  const n = lines.length, items = n + brackets.length;
-  if (!items) return { lines: [], brackets: [], count: 0 };
+ * over them), so the fewest lanes hold them without overlapping, and no name sits across another watermark's line. A
+ * heading `head` wide (the log's name, on a phone) stands at the tray's left end, in the lowest lane it can. */
+export function packTop(lines: { x: number; w: number }[], brackets: { x0: number; x1: number; w: number }[], head = 0): { lines: { lane: number; side: 1 | -1 }[]; brackets: number[]; head: number; count: number } {
+  const n = lines.length, nb = brackets.length, items = n + nb + (head ? 1 : 0);
+  if (!items) return { lines: [], brackets: [], head: 0, count: 0 };
   // what a name covers in its lane: a watermark's name and its line, a bracket's name (its bar lies under every lane)
   const span = (i: number, side: number): [number, number] => {
+    if (i >= n + nb) return [0, LOG.padX + head];
     if (i >= n) { const b = brackets[i - n], c = (b.x0 + b.x1) / 2; return [c - b.w / 2, c + b.w / 2]; }
     const l = lines[i];
     return side > 0 ? [l.x - 2, l.x + 4 + l.w] : [l.x - 4 - l.w, l.x + 2];
   };
-  let best = { lines: [] as { lane: number; side: 1 | -1 }[], brackets: [] as number[], count: items, score: Infinity };
+  let best = { lines: [] as { lane: number; side: 1 | -1 }[], brackets: [] as number[], head: 0, count: items, score: Infinity };
   const lanesMax = Math.min(3, items);
   const combos = lanesMax ** items;
   for (let mask = 0; mask < 1 << n; mask++) {
@@ -188,10 +215,12 @@ export function packTop(lines: { x: number; w: number }[], brackets: { x0: numbe
       if (!ok) continue;
       const count = Math.max(...lane) + 1;
       const score = count * 1000 + lane.reduce((a, b) => a + b, 0) * 10 + sides.filter((x) => x < 0).length;
-      if (score < best.score) best = { lines: sides.map((side, i) => ({ lane: lane[i], side })), brackets: lane.slice(n), count, score };
+      if (score < best.score) best = { lines: sides.map((side, i) => ({ lane: lane[i], side })), brackets: lane.slice(n, n + nb), head: head ? lane[items - 1] : 0, count, score };
     }
   }
-  return { lines: best.lines, brackets: best.brackets, count: best.count };
+  // a heading that fits no lane with the others goes over them all
+  if (head && best.score === Infinity) { const r = packTop(lines, brackets); return { ...r, head: r.count, count: r.count + 1 }; }
+  return { lines: best.lines, brackets: best.brackets, head: best.head, count: best.count };
 }
 /** How tall the lanes over the tray are, for `count` lanes. */
 export const topHeight = (count: number) => (count > 0 ? LOG.topLane + (count - 1) * LOG.topLane2 : 0);
@@ -204,11 +233,11 @@ export type RowMetrics = {
   words: number;
 };
 /** A row's heights: `full` 1 is a full row with its words, 0 a sliver; `top` and `lanes` are the lanes it keeps room
- * for over the tray and under it. */
-export function rowMetrics(full: number, top: number, lanes: number): RowMetrics {
+ * for over the tray and under it; `lines`, how many lines its records may take. */
+export function rowMetrics(full: number, top: number, lanes: number, lines = 1): RowMetrics {
   const f = Math.max(0, Math.min(1, full)), mix = (a: number, b: number) => a + (b - a) * f;
   const trayY = topHeight(top) * f;
-  const padTop = mix(LOG.thin.padTop, LOG.padTop), tileH = mix(LOG.thin.tileH, LOG.tileH), band = mix(LOG.thin.band, LOG.band);
+  const padTop = mix(LOG.thin.padTop, LOG.padTop), tileH = mix(LOG.thin.tileH, LOG.tileH + (lines - 1) * LOG.line), band = mix(LOG.thin.band, LOG.band);
   const rulerY = trayY + padTop + tileH + band + mix(LOG.thin.padBot, LOG.padBot);
   const ruler = mix(LOG.thin.ruler, LOG.ruler), laneY = rulerY + ruler + 2 * f;
   // a folded row's readers keep a small caret under it, without their names
