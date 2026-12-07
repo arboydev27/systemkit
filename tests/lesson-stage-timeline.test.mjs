@@ -7,7 +7,10 @@ import {
 import { applyEvent, initialModel, stepEvents } from "../src/lib/lesson-stage/model.ts";
 import { timelineSpan } from "../src/lib/lesson-stage/figure-model.ts";
 import { txLostUpdateStage } from "../src/content/lesson-stage/transactions/tx-lost-update.ts";
+import { txSerializableStage } from "../src/content/lesson-stage/transactions/tx-serializable.ts";
 import { ROLES } from "../src/lib/lesson-stage/roles.ts";
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
 
 // The lost-update lesson's lifelines: two payments either side of the wallet's row. A part's height is its pictogram's
 // top times the stage's glyph scale (1.42) plus its base (7).
@@ -327,4 +330,70 @@ test("the flags of close marks on one lifeline read in their time order", () => 
       for (let i = 1; i < when.length; i++) assert.ok(when[i] >= when[i - 1], `flag ${i} rests before flag ${i - 1} on a ${w}x${h} stage, marks ${gap} apart`);
     }
   }
+});
+
+// A scene's lifelines and timing as the figure gives them to the layout (timeline.ts), and every telling's labels.
+const sceneInput = (scene, width, height, narrow) => {
+  const all = scene.steps.flatMap((st) => [...st.events, ...(st.control?.options.flatMap((o) => o.events) ?? [])]);
+  const readout = {};
+  for (const e of all) if (e.type === "state" && e.readout) for (const id of e.nodes ?? (e.node ? [e.node] : [])) readout[id] = Math.max(readout[id] ?? 0, e.readout.length);
+  const noted = new Set(all.flatMap((e) => (e.type === "note" ? [e.node] : [])));
+  const parts = [...scene.nodes].sort((a, b) => a.at[0] - b.at[0])
+    .map((n) => ({ id: n.id, top: top(ROLES[n.role].top), label: n.label, detail: n.detail ?? "", readout: readout[n.id] ?? 0, note: noted.has(n.id) }));
+  const packets = all.filter((e) => e.type === "packet");
+  const med = (l, f) => (l.length ? [...l].sort((a, b) => a - b)[Math.floor(l.length / 2)] : f);
+  const ticks = scene.timeline?.ticks ?? [];
+  return {
+    narrow, width, height, lanes: parts, span: Math.max(timelineSpan(scene), ...ticks, 0.001), beat: med(packets.map((e) => e.dur ?? 1), 1),
+    pill: med(packets.map((e) => pillWidth(e.label, (e.kind ?? "request") !== "request")), 60), ticks, unit: scene.timeline?.unit ?? "", engine: engineScale,
+  };
+};
+const sceneKey = (it) => (it.kind === "message" ? `m|${it.id}|${it.t0}` : it.kind === "mark" ? `k|${it.id}|${it.node}|${it.t}` : `s|${it.id}|${it.node}|${it.t0}`);
+const crosses = (a, b) => Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) > 0.5 && Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0) > 0.5;
+
+test("B's retry label finds a clean place on a small phone, clear of its last snapshot, the lines, the parts and the other labels", () => {
+  // a 375x667 phone gives the stage 341x465: B's snapshot ends as the abort arrives, and the retry starts half a beat later
+  // with its count(*) leaving at once, so the label once rested over the snapshot's end like a heading
+  const g = layoutTimeline(sceneInput(txSerializableStage, 341, 465, true));
+  const last = tellings(txSerializableStage, sceneKey).at(-1);
+  const rests = restTelling(g, last.items, sceneKey, last.nows), end = Math.max(...last.nows.map((n) => n.t));
+  const retry = last.items.find((it) => it.kind === "span" && it.id === "retry"), r = rests.get(sceneKey(retry)), pad = 3 * g.s;
+  const words = { x0: r.box.x0 + pad, y0: r.box.y0 + pad, x1: r.box.x1 - pad, y1: r.box.y1 - pad };
+  for (const it of last.items) {
+    if (it.kind === "span" && it !== retry) assert.ok(!crosses(words, sleeveBox(g, { key: "", lane: g.index[it.node], t0: it.t0, t1: it.t1 ?? end })), `retry rests over ${it.label}`);
+    if (it.kind === "message") { const e = messageEnds(g, it); assert.equal(inside(words, e.a, e.b), 0, `retry covers ${it.label}`); }
+    const o = rests.get(sceneKey(it));
+    if (o && o !== r && !o.hidden) assert.ok(!crosses(r.box, o.box), `retry overlaps ${it.label ?? it.text}`);
+  }
+  for (const b of headBoxes(g, g.se)) assert.ok(!crosses(r.box, b), "retry overlaps a part");
+  for (const l of g.lanes) if (l.id !== retry.node) assert.ok(!crosses(words, { x0: g.cross[l.id] - RAIL.w / 2, y0: g.origin, x1: g.cross[l.id] + RAIL.w / 2, y1: g.railEnd }), `retry lies across ${l.label}`);
+});
+
+test("on a 390x844 phone no mark's flag nor span's label of any timeline lesson lies across a neighbour's lifeline", () => {
+  const dir = new URL("../src/content/lesson-stage/", import.meta.url).pathname;
+  const files = readdirSync(dir).filter((ch) => statSync(join(dir, ch)).isDirectory())
+    .flatMap((ch) => readdirSync(join(dir, ch)).filter((f) => f !== "index.ts" && f.endsWith(".ts")).map((f) => join(dir, ch, f)))
+    .filter((f) => /layout: "timeline"/.test(readFileSync(f, "utf8")));
+  assert.ok(files.length >= 21, "every timeline lesson is found");
+  return Promise.all(files.map((f) => import(f))).then((mods) => {
+    for (const mod of mods) {
+      const scene = Object.values(mod).find((v) => v && typeof v === "object" && "steps" in v && "nodes" in v);
+      const g = layoutTimeline(sceneInput(scene, 356, 589, true)), pad = 3 * g.s;
+      for (const { items, nows } of tellings(scene, sceneKey)) {
+        const rests = restTelling(g, items, sceneKey, nows);
+        for (const it of items) {
+          const r = rests.get(sceneKey(it));
+          if (it.kind === "message" || !r) continue;
+          // the flag's pill, or the span's bare words
+          const box = it.kind === "span" ? { x0: r.box.x0 + pad, y0: r.box.y0 + pad, x1: r.box.x1 - pad, y1: r.box.y1 - pad } : r.box;
+          for (const l of g.lanes) {
+            if (l.id === it.node) continue;
+            const c = g.cross[l.id];
+            const rail = g.across ? { x0: g.origin, y0: c - RAIL.h - RAIL.w / 2, x1: g.railEnd, y1: c + RAIL.w / 2 } : { x0: c - RAIL.w / 2, y0: g.origin, x1: c + RAIL.w / 2, y1: g.railEnd };
+            assert.ok(!crosses(box, rail), `${scene.id}: ${it.text ?? it.label} lies across ${l.label}'s lifeline`);
+          }
+        }
+      }
+    }
+  });
 });
