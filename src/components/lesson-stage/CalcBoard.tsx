@@ -2,9 +2,8 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { calcValues, dayCurve, formatCalc, type BarsChart, type CalcRow, type CalcScene, type DayChart as DaySpec, type FleetChart } from "@/lib/lesson-stage/method";
+import { reducedMotion } from "./StageShell";
 import styles from "./MethodBoard.module.css";
-
-const reducedMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** Numbers that glide to new values, as the stage's metric chips count, so a moved slider reads as a change. */
 function useGlide(target: Record<string, number>): Record<string, number> {

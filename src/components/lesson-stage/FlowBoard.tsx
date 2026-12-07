@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { Check } from "lucide-react";
 import { flowCardsAt, type FlowScene } from "@/lib/lesson-stage/method";
+import { reducedMotion } from "./StageShell";
 import styles from "./MethodBoard.module.css";
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -52,7 +53,7 @@ export function FlowBoard({ scene, step, choices, choose }: {
       // a short sheet may end before that edge can reach its top: then it takes just that much room below its last lane
       const room = target - (box.scrollHeight - box.clientHeight);
       if (room > 0) { box.dataset.tail = ""; box.style.setProperty("--tail", `${Math.ceil(room) + 2}px`); }
-      if (Math.abs(target - box.scrollTop) > 1) box.scrollTo({ top: Math.max(0, target), behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+      if (Math.abs(target - box.scrollTop) > 1) box.scrollTo({ top: Math.max(0, target), behavior: reducedMotion() ? "auto" : "smooth" });
     }, 120);
     return () => window.clearTimeout(id);
   }, [step, choices]);
