@@ -404,14 +404,24 @@ export const ROOM = { pad: 3, gutter: 6 };
 export type Line = { key: string; a: Pt; b: Pt };
 /** Where a step leaves the now line (time t), once the first `seen` items of its telling are drawn. */
 export type Now = { t: number; seen: number };
+/** A span's sleeve over lifeline `lane` from t0 to t1, which the labels on that lifeline keep off (all but its own). */
+export type Sleeve = { key: string; lane: number; t0: number; t1: number };
+/** The box a sleeve takes over its rail. */
+export function sleeveBox(g: Layout, sl: Sleeve): Box {
+  const c = g.cross[g.lanes[sl.lane].id], a0 = along(g, sl.t0), a1 = along(g, sl.t1);
+  return g.across
+    ? { x0: a0, y0: c - SLEEVE.w / 2 - SLEEVE.h, x1: a1, y1: c + SLEEVE.w / 2 }
+    : { x0: c - SLEEVE.w / 2, y0: a0 - SLEEVE.h, x1: c + SLEEVE.w / 2, y1: a1 };
+}
 
 /** Rest every label in order, each where it covers the least of what is already there: heads, the rails, the labels
  * before it, the message lines before it and in `ahead` (the lines still to come in this telling, so a label never
  * rests where a later message will cross it), and the now line wherever a step leaves it (`nows`, its times). The same
  * items always rest in the same places, and adding one never moves those before it. With `refine`, up to that many
  * passes then move any label to a better place given all the others (each move lowers the total cover, so it settles);
- * a story placed all at once uses it, and then a later label can make room for an earlier one. */
-export function placeLabels(g: Layout, specs: LabelSpec[], s: number, se: number, ahead: Line[] = [], refine = 0, nows: Now[] = []): Map<string, Resting> {
+ * a story placed all at once uses it, and then a later label can make room for an earlier one. A span's label also keeps
+ * off the other sleeves on its own lifeline (`sleeves`), and the flags of marks on one lifeline keep their time order. */
+export function placeLabels(g: Layout, specs: LabelSpec[], s: number, se: number, ahead: Line[] = [], refine = 0, nows: Now[] = [], sleeves: Sleeve[] = []): Map<string, Resting> {
   const frame = layoutBox(g, s, se);
   const solid: Box[] = headBoxes(g, se), tags = g.lanes.map((l) => tagBox(g, l, se));
   const pad = ROOM.pad * s, more = (ROOM.gutter - ROOM.pad) * s, hh = 11 * s;
@@ -429,7 +439,10 @@ export function placeLabels(g: Layout, specs: LabelSpec[], s: number, se: number
     return { seen, a: caret, b, tip: lerp(caret, b, (14 * s) / Math.hypot(b.x - caret.x, b.y - caret.y)) };
   });
   const grown = (b: Box, d: number): Box => ({ x0: b.x0 - d, y0: b.y0 - d, x1: b.x1 + d, y1: b.y1 + d });
-  type Slot = { cands: Resting[]; own?: string; lane?: number; seq: number; kind: LabelSpec["kind"]; pick: Resting; dup?: boolean; hidden?: boolean };
+  const sleeved = sleeves.map((sl) => ({ key: sl.key, lane: sl.lane, box: sleeveBox(g, sl) }));
+  /** Where a label's middle falls along time. */
+  const when = (b: Box) => (g.across ? b.x0 + b.x1 : b.y0 + b.y1) / 2;
+  type Slot = { cands: Resting[]; own?: string; lane?: number; seq: number; kind: LabelSpec["kind"]; pick: Resting; dup?: boolean; hidden?: boolean; key: string; dot?: number };
   const slots: Slot[] = [], lines: Line[] = [...ahead];
   /** What a place costs a label: what it covers, how far it is from the label's first choice, and (unless `hard`) how
    * it sits with the now line, which matters less than covering something. */
@@ -448,6 +461,15 @@ export function placeLabels(g: Layout, specs: LabelSpec[], s: number, se: number
     // to avoid one (a message's pill belongs to no lifeline, and keeps the old weight)
     const railCost = g.across || kind === "message" ? 0.6 : 1.5;
     rails.forEach((b, i) => { if (i !== lane) sc += area(box, b) * railCost; });
+    // a span's words over another sleeve on its own lifeline read as that one's heading: as bad as covering a part (they
+    // may rest right by it, over or under it, as by their own)
+    if (kind === "span") { const words = grown(box, -pad); for (const sl of sleeved) if (sl.lane === lane && sl.key !== slots[self].key && area(words, sl.box) > 0.5) sc += 60 * s * s + area(words, sl.box) * 1.5; }
+    // two flags on one lifeline read in time order: a later mark's flag never rests before an earlier one's along time
+    const dot = slots[self].dot;
+    if (dot !== undefined) slots.forEach((o, i) => {
+      if (i === self || o.hidden || o.dot === undefined || o.lane !== lane || Math.abs(o.dot - dot) < 0.5) return;
+      if ((when(box) - when(o.pick.box)) * (dot - o.dot) < 0) sc += 80 * s * s;
+    });
     // a line under a label reads as crossed out: what counts is how much of it the label hides (it may pass close by)
     const near = grown(box, s - pad);
     for (const l of lines) if (l.key !== line) { const len = inside(near, l.a, l.b); if (len > 0) sc += (12 + len) * 8 * s; }
@@ -480,7 +502,8 @@ export function placeLabels(g: Layout, specs: LabelSpec[], s: number, se: number
   };
   const choose = (sp: LabelSpec, cands: Resting[], own?: string, lane?: number, dup?: boolean) => {
     const self = slots.length;
-    slots.push({ cands, own, lane, seq: sp.seq ?? -1, kind: sp.kind, pick: cands[0], dup });
+    const dot = sp.kind === "mark" ? (g.across ? sp.at.x : sp.at.y) : undefined;
+    slots.push({ cands, own, lane, seq: sp.seq ?? -1, kind: sp.kind, pick: cands[0], dup, key: sp.key, dot });
     slots[self].pick = best(self).pick;
   };
   const boxAt = (x: number, y: number, hw: number, h: number): Box => ({ x0: x - hw - pad, y0: y - h - pad, x1: x + hw + pad, y1: y + h + pad });
@@ -664,7 +687,10 @@ const ORDER = { message: 0, span: 1, mark: 2 } as const;
 export function restTelling(g: Layout, items: TimelineItem[], key: (it: TimelineItem) => string, nows: Now[] = []): Map<string, Resting> {
   const all = labelSpecs(g, items, key);
   const ahead: Line[] = all.flatMap((sp) => (sp.kind === "message" ? [{ key: sp.key, a: sp.a, b: sp.b }] : []));
-  return placeLabels(g, [...all].sort((a, b) => ORDER[a.kind] - ORDER[b.kind]), g.s, g.se, ahead, 4, nows);
+  // every sleeve the telling draws, an open one as far as now goes in it
+  const last = nows.length ? Math.max(...nows.map((n) => n.t)) : g.span;
+  const sleeves: Sleeve[] = items.flatMap((it) => (it.kind === "span" ? [{ key: key(it), lane: g.index[it.node] ?? 0, t0: it.t0, t1: Math.max(it.t0, it.t1 ?? last) }] : []));
+  return placeLabels(g, [...all].sort((a, b) => ORDER[a.kind] - ORDER[b.kind]), g.s, g.se, ahead, 4, nows, sleeves);
 }
 
 export type Telling = { keys: string[]; items: TimelineItem[]; nows: Now[] };
