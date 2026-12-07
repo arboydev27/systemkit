@@ -36,15 +36,21 @@ export type RouteOptions = {
   narrow: boolean;
   /** Space between links that share a trunk, in world units. */
   gap: number;
-  /** A shape for some links, by name (from an earlier run's `shape`): while parts move, each link keeps the shape
-   * it has where they're headed. */
+  /** A route for some links, by name (from an earlier run's `shape`): while parts move, each link keeps the shape and
+   * the ports it has where they're headed. */
   force?: Map<number, string>;
   /** Only roughly: skip looking for a way through for links that run into something (for sizing the view). */
   rough?: boolean;
+  /** A route some links are headed for, by name (from an earlier run's `pick`, such as where a step settles): each
+   * keeps to it unless another reads clearly better, so links don't change course as things come and go around them. */
+  prefer?: Map<number, string>;
 };
 export type Routed = {
   id: number; a: string; b: string;
+  /** The route's name: its shape and where its ports sit on their faces, so `force` can draw this very route again. */
   shape: string;
+  /** The route as it was chosen, before its ports were spread, for `prefer`. */
+  pick: string;
   /** Corners, from a's port to b's port. */
   pts: Pt[];
   from: Face; to: Face;
@@ -85,6 +91,15 @@ const slotFor = (f: Face, gap: number) => gap / Math.abs(cross(vec(FACES[f].out)
 // ---------- shapes ----------
 type Shape = { kind: "I" | "L" | "Z"; dirs: Dir[]; f: number };
 const nameOf = (s: Shape) => `${s.kind}${s.dirs.join("")}${s.kind === "Z" ? s.f : ""}`;
+const r3 = (n: number) => Math.round(n * 1000) / 1000;
+/** A route by name: its shape, and the ports on its faces once they were spread. */
+const specOf = (b: Built, pinned?: boolean) => `${nameOf(b.shape)}@${r3(b.ta)},${r3(b.tb)}${pinned ? "!" : ""}`;
+function fromSpec(spec: string): { shape: Shape; ta?: number; tb?: number; pinned: boolean } | null {
+  const m = /^([ILZ])((?:[+-][UVDH])+)([0-9.]*)(?:@(-?[0-9.]+),(-?[0-9.]+)(!?))?$/.exec(spec);
+  if (!m) return null;
+  const shape: Shape = { kind: m[1] as Shape["kind"], dirs: m[2].match(/[+-][UVDH]/g) as Dir[], f: m[1] === "Z" ? +m[3] : 0 };
+  return m[4] === undefined ? { shape, pinned: false } : { shape, ta: +m[4], tb: +m[5], pinned: m[6] === "!" };
+}
 type Built = { shape: Shape; pts: Pt[]; from: Face; to: Face; ta: number; tb: number; ok: boolean };
 
 /** Solve p = α·a + β·b. */
@@ -213,7 +228,24 @@ function overlaps(p: Pt, q: Pt, a: Pt, b: Pt, within: number): boolean {
   return Math.min(l, Math.max(s0, s1)) - Math.max(0, Math.min(s0, s1)) > 6;
 }
 
-type Chosen = Built & { id: number; A: RouteNode; B: RouteNode; pinned?: boolean };
+/** The shortest a run that shows may be before it reads as a jog: about 14 px on screen at any zoom (links run `gap`
+ * apart, which grows as the labels do when the camera zooms out). */
+const shortRun = (gap: number) => Math.max(14, 2.2 * gap);
+/** How many of a route's runs that show (not a leg under a tag or behind a part) are shorter than `least`. */
+function jogs(b: Built, least: number): number {
+  const segs = segsOf(b.pts);
+  let n = 0;
+  segs.forEach(([p, q], i) => {
+    const hidden = (i === 0 && (b.from === "BOT" || b.from === "TOP")) || (i === segs.length - 1 && (b.to === "BOT" || b.to === "TOP"));
+    const l = dist(p, q);
+    if (!hidden && l > 0.5 && l < least) n++;
+  });
+  return n;
+}
+
+/** pinned: a port moved toward a face's end to keep clear of something; fixed: a route given by name, ports and all;
+ * pick: the route as it was chosen, by name. */
+type Chosen = Built & { id: number; A: RouteNode; B: RouteNode; pinned?: boolean; fixed?: boolean; pick?: string };
 
 /** What a route costs for running into parts, their tags and their pills (0 when it keeps clear of all of them). */
 function hits(b: Chosen, all: RouteNode[]): number {
@@ -252,13 +284,10 @@ function score(b: Chosen, all: RouteNode[], placed: Chosen[], opts: RouteOptions
   }
   cost += b.shape.kind === "I" ? -20 : b.shape.kind === "Z" ? 30 + 20 * Math.abs(b.shape.f - 0.5) : 0;
   if (b.shape.dirs.some((d) => d[1] === "H")) cost += 400;
+  // (sizing the view, as roughly as it always has been, so the camera frames each step as before)
+  cost += 80 * jogs(b, opts.rough ? 14 : shortRun(opts.gap));
   let length = 0;
-  segs.forEach(([p, q], i) => {
-    const l = dist(p, q);
-    length += l;
-    const hidden = (i === 0 && (b.from === "BOT" || b.from === "TOP")) || (i === segs.length - 1 && (b.to === "BOT" || b.to === "TOP"));
-    if (!hidden && l > 0.5 && l < 14) cost += 80;
-  });
+  for (const [p, q] of segs) length += dist(p, q);
   // short and direct: a detour costs more than its length
   cost += length * 0.03 + (length - dist(b.pts[0], b.pts[b.pts.length - 1])) * 0.08;
   // a link that climbs over both its parts reads as going somewhere else
@@ -278,6 +307,10 @@ function score(b: Chosen, all: RouteNode[], placed: Chosen[], opts: RouteOptions
 }
 
 // ---------- the whole stage ----------
+/** What a port moved off its face's middle costs when nothing is in the way. */
+const MOVED = 12;
+/** How much better another route must read than the one a link is headed for before it changes course. */
+const PREFER = 100;
 /** Route every link: choose each one's shape, spread the ports where links share a face, and find the crossings. */
 export function routeLinks(nodes: RouteNode[], links: RouteLink[], opts: RouteOptions): Routed[] {
   const byId = new Map(nodes.map((n) => [n.id, n]));
@@ -287,31 +320,42 @@ export function routeLinks(nodes: RouteNode[], links: RouteLink[], opts: RouteOp
     const A = byId.get(L.a), B = byId.get(L.b);
     if (!A || !B) continue;
     let best: Chosen | null = null, bestCost = Infinity;
-    const kept = opts.force?.get(L.id), keep = kept ? all.find((s) => nameOf(s) === kept) : undefined;
-    if (keep) { chosen.push({ ...build(keep, A, B), ok: true, id: L.id, A, B }); continue; }
-    const consider = (b: Chosen) => {
+    // a route given by name is drawn as it is, its ports where they were spread to
+    const kept = opts.force?.get(L.id), keep = kept ? fromSpec(kept) : null;
+    if (keep) { chosen.push({ ...build(keep.shape, A, B, keep.ta, keep.tb), ok: true, id: L.id, A, B, fixed: keep.ta !== undefined }); continue; }
+    const consider = (b: Chosen, moved = 0, bonus = 0) => {
       if (!b.ok) return;
-      const c = score(b, nodes, chosen, opts);
+      // a port off its face's middle is for keeping clear or saving a corner, not for shaving a little length
+      const c = score(b, nodes, chosen, opts) + MOVED * moved - bonus;
       if (c < bestCost) { best = b; bestCost = c; }
     };
+    // the route this link is headed for, first, so a route that merely scores the same doesn't take its place
+    const want = opts.prefer?.get(L.id), aim = want ? fromSpec(want) : null;
+    if (aim) consider({ ...build(aim.shape, A, B, aim.ta, aim.tb), id: L.id, A, B, pinned: aim.pinned }, 0, PREFER);
     for (const s of all) consider({ ...build(s, A, B), id: L.id, A, B });
-    // Every way from the middle of the faces runs into something: try ports toward the faces' ends, and keep them.
-    if (!opts.rough && best && hits(best, nodes) > 0) {
+    // Ports toward the faces' ends, kept if chosen: for every shape where every way from the faces' middles runs into
+    // something, and always for a single corner, which can keep clear that way where one from the middles can't, so a
+    // link doesn't zig-zag where one corner would do.
+    const blocked = !opts.rough && !!best && hits(best, nodes) > 0;
+    if (!opts.rough) {
       const ends = (f: Face) => [FACES[f].lo, FACES[f].center, FACES[f].hi];
       for (const s of all) {
-        if (s.kind === "I") continue;
+        if (s.kind === "I" || (s.kind === "Z" && !blocked)) continue;
         const first = build(s, A, B);
-        for (const ta of ends(first.from)) for (const tb of ends(first.to)) consider({ ...build(s, A, B, ta, tb), id: L.id, A, B, pinned: true });
+        for (const ta of ends(first.from)) for (const tb of ends(first.to)) {
+          consider({ ...build(s, A, B, ta, tb), id: L.id, A, B, pinned: true }, blocked ? 0 : +(ta !== FACES[first.from].center) + +(tb !== FACES[first.to].center));
+        }
       }
     }
     // nothing fits the rules (two parts on top of each other): run straight between their middles
-    chosen.push(best ?? { id: L.id, A, B, shape: { kind: "I", dirs: ["+U"], f: 0 }, pts: [A.at, B.at], from: "R", to: "UL", ta: 0, tb: 0, ok: false });
+    const pick: Chosen = best ?? { id: L.id, A, B, shape: { kind: "I", dirs: ["+U"], f: 0 }, pts: [A.at, B.at], from: "R", to: "UL", ta: 0, tb: 0, ok: false };
+    chosen.push({ ...pick, pick: specOf(pick, pick.pinned) });
   }
   spreadPorts(chosen, opts.gap);
   separateMiddles(chosen, opts.gap);
-  if (!opts.force && !opts.rough) repair(chosen, nodes, all, opts);
+  if (!opts.force && !opts.rough) { repair(chosen, nodes, all, opts); tidy(chosen, nodes, opts.gap); }
   const quiet = new Set(links.filter((l) => l.quiet).map((l) => l.id));
-  const result: Routed[] = chosen.map((b) => ({ id: b.id, a: b.A.id, b: b.B.id, shape: nameOf(b.shape), pts: b.pts, from: b.from, to: b.to, under: [] }));
+  const result: Routed[] = chosen.map((b) => ({ id: b.id, a: b.A.id, b: b.B.id, shape: specOf(b), pick: b.pick ?? specOf(b), pts: b.pts, from: b.from, to: b.to, under: [] }));
   // Where two links cross, the one in focus, or else the one listed first, goes over; the other breaks.
   for (let i = 0; i < result.length; i++) for (let j = i + 1; j < result.length; j++) {
     const P = result[i], Q = result[j];
@@ -330,7 +374,7 @@ function spreadPorts(routes: Chosen[], gap: number) {
   type End = { r: Chosen; end: "a" | "b"; key: number };
   const groups = new Map<string, End[]>();
   for (const r of routes) {
-    if (!r.ok) continue;
+    if (!r.ok || r.fixed) continue;
     const n = r.pts.length;
     // the leg at each end, pointing away from the part, and where it turns next
     const legs: [Face, Pt, Pt, Pt | null, "a" | "b", string, number][] = [
@@ -377,18 +421,22 @@ function reverseI(r: Chosen, tb: number): Built {
 const wraps = (a: RouteNode, b: RouteNode) => !!(a.more?.length || b.more?.length);
 
 /** A link that still runs into something once the ports are spread looks again for a way through, with the other
- * links where they are and a port of its own that no other link on that face uses. */
+ * links where they are and a port of its own that no other link on that face uses; where no way keeps clear, one that
+ * runs into less. */
 function repair(routes: Chosen[], nodes: RouteNode[], all: Shape[], opts: RouteOptions) {
   for (const r of routes) {
-    if (!r.ok || hits(r, nodes) === 0) continue;
+    const was = r.ok ? hits(r, nodes) : 0;
+    if (was === 0) continue;
     const others = routes.filter((o) => o !== r);
     // ports already taken on a face of this part
     const taken = (n: RouteNode, f: Face) => others.flatMap((o) => [...(o.A === n && o.from === f ? [o.ta] : []), ...(o.B === n && o.to === f ? [o.tb] : [])]);
     const free = (n: RouteNode, f: Face, t: number) => taken(n, f).every((u) => Math.abs(u - t) >= slotFor(f, opts.gap) * 0.75);
-    const spots = (f: Face) => { const F = FACES[f], out: number[] = []; for (let t = F.lo; t <= F.hi + 1e-6; t += (F.hi - F.lo) / 6) out.push(t); return out; };
+    const spots = (f: Face) => { const F = FACES[f], out: number[] = []; for (let t = F.lo; t <= F.hi + 1e-6; t += (F.hi - F.lo) / 14) out.push(t); return out; };
     // around a part carrying a log, only a way through that reads better than the route it replaces (a wrap around a
     // tag can cost more than a graze); elsewhere the cleanest way through, as before
     let best: Chosen | null = null, bestCost = wraps(r.A, r.B) ? score(r, nodes, others, opts) : Infinity;
+    // where no way keeps clear, one that runs into less (its own tag rather than another part's) is still better
+    let less: Chosen | null = null, lessHits = was, lessCost = Infinity;
     for (const s of all) {
       if (s.kind === "I") continue;
       const first = build(s, r.A, r.B);
@@ -397,20 +445,53 @@ function repair(routes: Chosen[], nodes: RouteNode[], all: Shape[], opts: RouteO
         for (const tb of spots(first.to)) {
           if (!free(r.B, first.to, tb)) continue;
           const b: Chosen = { ...build(s, r.A, r.B, ta, tb), id: r.id, A: r.A, B: r.B, pinned: true };
-          if (!b.ok || hits(b, nodes) > 0) continue;
+          const h = b.ok ? hits(b, nodes) : Infinity;
+          if (h >= was) continue;
           const c = score(b, nodes, others, opts);
-          if (c < bestCost) { best = b; bestCost = c; }
+          if (h === 0 && c < bestCost) { best = b; bestCost = c; }
+          if (h > 0 && (h < lessHits || (h === lessHits && c < lessCost))) { less = b; lessHits = h; lessCost = c; }
         }
       }
     }
-    if (best) Object.assign(r, best);
+    if (best ?? less) Object.assign(r, best ?? less);
+  }
+}
+
+/** A route left with a jog (a run too short to read, from ports spread apart or moved clear of something) slides a port
+ * along its face until the jog goes: a middle run straightens out to nothing, or a short run grows long enough to read.
+ * Only to a port no other link on that face uses, and only where it runs into nothing it didn't already. */
+function tidy(routes: Chosen[], nodes: RouteNode[], gap: number) {
+  for (const r of routes) {
+    if (!r.ok || r.fixed || r.shape.kind === "I" || jogs(r, shortRun(gap)) === 0) continue;
+    const others = routes.filter((o) => o !== r);
+    const taken = (n: RouteNode, f: Face) => others.flatMap((o) => [...(o.A === n && o.from === f ? [o.ta] : []), ...(o.B === n && o.to === f ? [o.tb] : [])]);
+    const free = (n: RouteNode, f: Face, t: number) => taken(n, f).every((u) => Math.abs(u - t) >= slotFor(f, gap) * 0.75);
+    const clash = (pts: Pt[]) => others.some((o) => segsOf(o.pts).some(([a, c]) => segsOf(pts).some(([p, q]) => overlaps(p, q, a, c, gap * 0.5))));
+    const was = hits(r, nodes), wasClash = clash(r.pts);
+    const shown = (f: Face) => (f === "BOT" || f === "TOP" ? 0 : 12);
+    let best: Built | null = null, moved = Infinity;
+    for (const end of ["a", "b"] as const) {
+      const face = end === "a" ? r.from : r.to, n = end === "a" ? r.A : r.B, F = FACES[face], t0 = end === "a" ? r.ta : r.tb;
+      for (let t = F.lo; t <= F.hi + 1e-6; t += 0.5) {
+        if (Math.abs(t - t0) >= moved || !free(n, face, t)) continue;
+        const b = build(r.shape, r.A, r.B, end === "a" ? t : r.ta, end === "b" ? t : r.tb);
+        const segs = segsOf(b.pts).map(([p, q]) => dist(p, q));
+        // the legs at the ends still long enough to read; a middle run may straighten out to nothing
+        const legs = segs[0] >= shown(b.from) - 1e-6 && segs[segs.length - 1] >= shown(b.to) - 1e-6;
+        const straight = r.shape.kind === "Z" && segs[1] <= 0.5 && dot(sub(b.pts[2], b.pts[1]), vec(r.shape.dirs[1])) > -0.5;
+        if (!legs || (!b.ok && !straight) || jogs(b, shortRun(gap)) > 0) continue;
+        if (hits({ ...r, ...b }, nodes) > was || (!wasClash && clash(b.pts))) continue;
+        best = b; moved = Math.abs(t - t0);
+      }
+    }
+    if (best) Object.assign(r, { pts: best.pts, ta: best.ta, tb: best.tb });
   }
 }
 
 /** A middle run that lands on top of another link's run moves over by a gap. */
 function separateMiddles(routes: Chosen[], gap: number) {
   routes.forEach((r, i) => {
-    if (r.shape.kind !== "Z") return;
+    if (r.shape.kind !== "Z" || r.fixed) return;
     const clash = (pts: Pt[]) => routes.some((o, j) => j !== i && segsOf(o.pts).some(([a, c]) => overlaps(pts[1], pts[2], a, c, gap * 0.6)));
     if (!clash(r.pts)) return;
     const al = dist(r.pts[0], r.pts[1]) + dist(r.pts[2], r.pts[3]);
@@ -418,8 +499,8 @@ function separateMiddles(routes: Chosen[], gap: number) {
     for (const k of [1, -1, 2, -2, 3, -3]) {
       const f = r.shape.f + k * per;
       if (f < 0.12 || f > 0.88) continue;
-      const again = build({ ...r.shape, f }, r.A, r.B, r.ta, r.tb);
-      if (!clash(again.pts)) { r.pts = again.pts; return; }
+      const again = build({ ...r.shape, f: r3(f) }, r.A, r.B, r.ta, r.tb);
+      if (!clash(again.pts)) { r.pts = again.pts; r.shape = again.shape; return; }
     }
   });
 }
