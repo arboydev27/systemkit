@@ -8,7 +8,7 @@ import { timelineSpan } from "./figure-model";
 import type { StageEvent, StageScene } from "./types";
 import {
   LOST, RAIL, SLEEVE, along, barPaths, labelScale, lanePoint, layoutBox, layoutTimeline, lerp, messageEnds, nowLine, pillWidth, restTelling,
-  spanLabelWidth, tagBox, tellings, type Box, type Lane, type Layout, type Resting, type Telling,
+  spanLabelWidth, spanLabelWidth2, pillWidth2, wrapText, tagBox, tellings, type Box, type Lane, type Layout, type Resting, type Telling,
 } from "./timeline-geometry";
 import styles from "./timeline.module.css";
 
@@ -17,6 +17,8 @@ type Mark = Extract<TimelineItem, { kind: "mark" }>;
 type Span = Extract<TimelineItem, { kind: "span" }>;
 type Drawn = {
   key: string;
+  /** Its label is drawn on two lines (see fitLabel). */
+  wrapped?: boolean;
   item: TimelineItem;
   /** Its drawing on the floor, and its flat label over everything. */
   g: SVGGElement;
@@ -116,7 +118,8 @@ export const timelineFigure: FigureFactory = (ctx) => {
   type Rail = { g: SVGGElement; shade: SVGPathElement; side: SVGPathElement; top: SVGPathElement; notches: SVGGElement; shown: boolean };
   const rails: Record<string, Rail> = {};
   for (const l of info.lanes) {
-    const g = el("g", { class: styles.rail }, gRails);
+    // data-lane names the lifeline (a rail, and the label of a mark or span on it): checks read it, nothing styles it
+    const g = el("g", { class: styles.rail, "data-lane": l.id }, gRails);
     const shade = el("path", { class: styles.railShade }, g);
     rails[l.id] = { g, shade, side: el("path", { class: styles.railSide }, g), top: el("path", { class: styles.railTop }, g), notches: el("g", {}, g), shown: true };
   }
@@ -183,12 +186,14 @@ export const timelineFigure: FigureFactory = (ctx) => {
   function labelBox(d: Drawn, s: number): Box {
     const r = d.rest!, it = d.item, pad = 3 * s;
     if (it.kind === "span") {
-      const w = spanLabelWidth(it.label) * s, x0 = r.anchor === "end" ? r.at.x - w : r.anchor === "middle" ? r.at.x - w / 2 : r.at.x;
-      return { x0: x0 - pad, y0: r.at.y - 7 * s - pad, x1: x0 + w + pad, y1: r.at.y + 7 * s + pad };
+      const w = ((r.wrap && spanLabelWidth2(it.label)) || spanLabelWidth(it.label)) * s, hh = (r.wrap ? 14 : 7) * s;
+      const x0 = r.anchor === "end" ? r.at.x - w : r.anchor === "middle" ? r.at.x - w / 2 : r.at.x;
+      return { x0: x0 - pad, y0: r.at.y - hh - pad, x1: x0 + w + pad, y1: r.at.y + hh + pad };
     }
     const msg = it.kind === "message", e = msg ? ends(it) : null, at = e ? lerp(e.a, e.b, r.f ?? 0.5) : r.at;
-    const hw = (pillWidth(msg ? it.label : it.text, msg ? it.flow !== "request" : !!it.tone) / 2) * s + pad;
-    return { x0: at.x - hw, y0: at.y - 11 * s - pad, x1: at.x + hw, y1: at.y + 11 * s + pad };
+    const dot = msg ? it.flow !== "request" : !!it.tone, words = msg ? it.label : it.text;
+    const hw = (((r.wrap && pillWidth2(words, dot)) || pillWidth(words, dot)) / 2) * s + pad, hh = (r.wrap ? 18 : 11) * s;
+    return { x0: at.x - hw, y0: at.y - hh - pad, x1: at.x + hw, y1: at.y + hh + pad };
   }
   /** Move now; open spans follow it. */
   function setNow(t: number) {
@@ -249,7 +254,7 @@ export const timelineFigure: FigureFactory = (ctx) => {
       g = el("g", { class: styles.mark, "data-tone": it.tone }, outer(gMarks));
       parts.stem = el("path", { class: styles.stem }, g);
       parts.dot = el("circle", { class: styles.dot, r: 3.8 }, g);
-      lab = el("g", { class: styles.flag, "data-tone": it.tone }, outer(gItems));
+      lab = el("g", { class: styles.flag, "data-tone": it.tone, "data-lane": it.node }, outer(gItems));
       const dot = !!it.tone, w = pillWidth(it.text, dot);
       el("rect", { x: -w / 2, y: -11, width: w, height: 22, rx: 11 }, lab);
       if (dot) el("circle", { cx: -w / 2 + 10, cy: 0, r: 2.8 }, lab);
@@ -259,7 +264,7 @@ export const timelineFigure: FigureFactory = (ctx) => {
       parts.side = el("path", { class: styles.sleeveSide }, g);
       parts.top = el("path", { class: styles.sleeveTop }, g);
       if (it.label) {
-        lab = el("g", {}, outer(gItems));
+        lab = el("g", { "data-lane": it.node }, outer(gItems));
         el("text", { class: styles.spanLabel, "data-tone": it.tone, y: 3.8 }, lab).textContent = it.label;
       }
     }
@@ -277,7 +282,27 @@ export const timelineFigure: FigureFactory = (ctx) => {
   const place = (e: SVGElement, p: Point, s: number, extra = "") => e.setAttribute("transform", `translate(${r2(p.x)} ${r2(p.y)})${extra} scale(${r2(s)})`);
 
   /** Draw an item as its state says: visible, drawn so far, its label resting or riding. */
+  /** A mark's flag or a span's label on one line or two, as its resting place asks (a phone's narrow lifelines). */
+  function fitLabel(d: Drawn) {
+    const it = d.item, wrap = !!d.rest?.wrap;
+    if (!d.lab || it.kind === "message" || !!d.wrapped === wrap) return;
+    d.wrapped = wrap;
+    const words = it.kind === "mark" ? it.text : it.label ?? "", lines = wrap ? wrapText(words) : null;
+    const text = d.lab.querySelector("text");
+    if (!text) return;
+    const x = text.getAttribute("x") ?? "0";
+    text.textContent = "";
+    if (lines) lines.forEach((line, i) => { el("tspan", { x, y: i ? 10.8 : -3.4 }, text).textContent = line; });
+    else text.textContent = words;
+    if (it.kind === "mark") {
+      const dot = !!it.tone, w = (lines && pillWidth2(it.text, dot)) || pillWidth(it.text, dot), rect = d.lab.querySelector("rect"), c = d.lab.querySelector("circle");
+      rect?.setAttribute("x", String(-w / 2)); rect?.setAttribute("width", String(w));
+      rect?.setAttribute("y", lines ? "-18" : "-11"); rect?.setAttribute("height", lines ? "36" : "22");
+      c?.setAttribute("cx", String(-w / 2 + 10)); c?.setAttribute("cy", lines ? "-7" : "0");
+    }
+  }
   function drawItem(d: Drawn) {
+    fitLabel(d);
     const g = geometry(), s = sl(), it = d.item;
     d.g.style.opacity = String(r2(d.op));
     if (it.kind === "message") {
