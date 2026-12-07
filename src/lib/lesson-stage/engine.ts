@@ -6,7 +6,7 @@ import { fills } from "./roles.ts";
 import { applyEvent, cloneModel, initialModel, linkKey, stateBefore, stepEvents, type Choices, type StageModel } from "./model";
 import { isFront, portSlot, routeLinks, rounded, type Face, type Rect, type RouteNode } from "./routing";
 import { leavesFrame, phoneRows } from "./phone-frame";
-import type { Figure, FigureContext, FigureFactory } from "./figure";
+import type { Figure, FigureContext, FigureFactory, Growth } from "./figure";
 import type { FlowKind, PacketEvent, Place, StageEvent, StageRole, StageScene, StreamEvent } from "./types";
 
 const NS = "http://www.w3.org/2000/svg";
@@ -159,7 +159,8 @@ export function createStage(host: HTMLElement, scene: StageScene, options: Stage
   // the scene's figures, made once everything they call on exists (at the end)
   let figs: Figure[] = [];
 
-  const view = { x: -300, y: -200, w: 600, h: 400, k: 1, W: 600, H: 400 };
+  // boost: how much larger than the label scale a figure that grows draws its words in this view (see grow, below)
+  const view = { x: -300, y: -200, w: 600, h: 400, k: 1, W: 600, H: 400, boost: 1 };
   let narrow = host.getBoundingClientRect().width < 560;
   // On a phone a tag shows the part's name only: the step's text below the stage carries the description.
   const tagHeight = (detail: string) => (detail && !narrow ? 36 : 22);
@@ -181,6 +182,14 @@ export function createStage(host: HTMLElement, scene: StageScene, options: Stage
   // the spacing they ask for bounded so the fit always settles.
   const ovs = (k: number) => (k >= 0.35 ? Math.min(1, Math.max(0.8, k / 0.62)) / k : 0.8 / 0.35);
   const ov = () => ovs(view.k);
+  // On a phone a figure that grows (a log's strips) takes room the frame spares. The camera frames each step as if it
+  // took none, so it zooms just as it would without; then the figure may take its fuller layout, where every step's frame
+  // holds that (settleFuller), and draw its words larger, up to their full size on screen, as far as the frame holds.
+  const NONE: Growth = { fuller: false, boost: 1 };
+  /** The growth tried while the camera works a frame out, if any, and whether the scene keeps its fuller layout. */
+  let trying: Growth | null = null, fuller = false;
+  const growth = (): Growth => trying ?? (narrow ? { fuller, boost: view.boost, box: keepBox(heading ?? view) } : NONE);
+  const growing = () => narrow && figs.some((f) => f.grows);
   // Tiers run left to right (top to bottom on a phone); a pool of siblings steps down the floor's diagonal.
   // On a phone the spacing grows with the zoom so the tags and links between rows always have room.
   // `rows` adds room below a phone row for what a figure lays under its parts (a log's strips), pushing later rows down.
@@ -557,7 +566,7 @@ export function createStage(host: HTMLElement, scene: StageScene, options: Stage
   function routeBox(m: StageModel, live: LinkEl[], s: number): Rect | null {
     const q = Math.round(s * 20) / 20;
     const run = routesFor(m, live, (id) => (m.nodes[id].visible ? spot(id, m) : undefined), q, undefined, true);
-    const key = JSON.stringify([run.nodes, run.links.map((l) => l.id), narrow, q]);
+    const g = growth(), key = JSON.stringify([run.nodes, run.links.map((l) => l.id), narrow, q, g.fuller, g.boost]);
     if (!routeBoxes.has(key)) {
       if (routeBoxes.size > 64) routeBoxes.clear();
       let box: Rect | null = null;
@@ -606,6 +615,12 @@ export function createStage(host: HTMLElement, scene: StageScene, options: Stage
     };
   }
   function fit(list: string[], m: StageModel, also?: StageModel, notes: Set<string> = new Set()) {
+    // the camera frames as if no figure grew (see growIn)
+    const was = trying;
+    trying = NONE;
+    try { return fitFrame(list, m, also, notes); } finally { trying = was; }
+  }
+  function fitFrame(list: string[], m: StageModel, also?: StageModel, notes: Set<string> = new Set()) {
     const r = host.getBoundingClientRect();
     view.W = Math.max(1, r.width); view.H = Math.max(1, r.height);
     const pd = pads(), uw = view.W - pd.x * 2, uh = view.H - pd.top - pd.bottom;
@@ -630,13 +645,76 @@ export function createStage(host: HTMLElement, scene: StageScene, options: Stage
     Object.assign(pitch, saved);
     return { k, x: (b.x0 + b.x1) / 2 - view.W / 2 / k, y: (b.y0 + b.y1) / 2 - (pd.top + uh / 2) / k, b, pitch: next };
   }
+  type View = { k: number; x: number; y: number };
+  /** The box of view v that a frame keeps its parts in, in stage units (inside the side pads, the chips and the controls). */
+  function keepBox(v: View) {
+    const pd = pads();
+    return { x0: v.x + pd.x / v.k, x1: v.x + (view.W - pd.x) / v.k, y0: v.y + pd.top / v.k, y1: v.y + (view.H - pd.bottom) / v.k };
+  }
+  /** How much a growing figure may take in view v, the camera having framed `list` for model m (and `also`) at zoom k
+   * without it: the most it can draw larger, up to its words' full size on screen, with everything framed still inside
+   * v. The spacing of a phone's rows that goes with it, and whether its fuller layout (if the scene keeps one) holds there
+   * at all (all that `ask` wants to know). */
+  function growIn(v: View, k: number, list: string[], m: StageModel, also: StageModel | undefined, notes: Set<string>, ask = false) {
+    const box = keepBox(v), models = also ? [m, also] : [m], saved = { ...pitch };
+    const at = (boost: number) => {
+      trying = { fuller, boost, box };
+      Object.assign(pitch, pitchFor(list, models, k, notes));
+      const a = bounds(list, m, k, notes), b = also ? bounds(list, also, k, notes) : a;
+      const ok = Math.min(a.x0, b.x0) >= box.x0 - 0.5 && Math.max(a.x1, b.x1) <= box.x1 + 0.5 && Math.min(a.y0, b.y0) >= box.y0 - 0.5 && Math.max(a.y1, b.y1) <= box.y1 + 0.5;
+      return { ok, boost, pitch: { ...pitch } };
+    };
+    try {
+      let best = at(1);
+      // words drawn at their full size on screen are as large as they get
+      const most = 1 / (ovs(k) * k);
+      if (best.ok && most > 1.02 && !ask) {
+        const top = at(most);
+        if (top.ok) best = top;
+        else {
+          let lo = 1, hi = most;
+          for (let i = 0; i < 5; i++) { const r = at((lo + hi) / 2); if (r.ok) { lo = r.boost; best = r; } else hi = r.boost; }
+        }
+      }
+      return best;
+    } finally { trying = null; Object.assign(pitch, saved); }
+  }
+  let settledFor = "";
+  /** Whether the scene keeps a growing figure's fuller layout on this phone: only if every step's frame (where the step
+   * starts and where it ends, and where it ends alone, for each of its options) holds it, so the camera never has to
+   * frame differently for it. Worked out again when the stage changes size (settledFor). */
+  function settleFuller() {
+    const r = host.getBoundingClientRect();
+    settledFor = `${Math.round(r.width)}x${Math.round(r.height)}`;
+    fuller = false;
+    if (!growing() || !figs.some((f) => f.grows?.())) return;
+    const holds = (list: string[], m: StageModel, also?: StageModel, notes: Set<string> = new Set()) => {
+      const t = fit(list, m, also, notes), was = fuller;
+      fuller = true;
+      try { return growIn(t, t.k, list, m, also, notes, true).ok; } finally { fuller = was; }
+    };
+    const pitchWas = { ...pitch };
+    try {
+      if (!holds(ids, initialModel(scene))) return;
+      for (let i = 0; i < steps.length; i++) {
+        const list = frameOf(i), at = list && list.length ? list : ids;
+        for (let o = 0; o < (steps[i].control?.options.length ?? 1); o++) {
+          const picked = steps[i].control ? { ...choices, [i]: o } : choices, end = stateBefore(scene, i + 1, picked);
+          const notes = new Set(stepEvents(scene, i, picked).flatMap((e) => (e.type === "note" ? [e.node] : [])));
+          if (!holds(at, end, undefined, notes) || !holds(at, end, stateBefore(scene, i, picked), notes)) return;
+        }
+      }
+      fuller = true;
+    } finally { Object.assign(pitch, pitchWas); }
+  }
   /** The part of the stage between the chips and the controls, in stage units. */
   function frameBox() {
     const pd = pads();
     return { x0: view.x, x1: view.x + view.w, y0: view.y + (pd.top - 6) / view.k, y1: view.y + (view.H - pd.bottom + 6) / view.k };
   }
-  function setView(v: { k: number; x: number; y: number }) {
+  function setView(v: { k: number; x: number; y: number; boost?: number }) {
     view.k = v.k; view.x = v.x; view.y = v.y; view.w = view.W / v.k; view.h = view.H / v.k;
+    if (v.boost !== undefined) view.boost = v.boost;
     svg.setAttribute("viewBox", `${fmt(view.x)} ${fmt(view.y)} ${fmt(view.w)} ${fmt(view.h)}`);
     markOut();
     for (const id of ids) placeNode(id);
@@ -660,30 +738,68 @@ export function createStage(host: HTMLElement, scene: StageScene, options: Stage
     }
   }
   let camRun = 0;
-  let heading: { k: number; x: number; y: number } | null = null;
+  let heading: { k: number; x: number; y: number; boost: number } | null = null;
+  const pitchMoved = (a: typeof pitch, b: typeof pitch) => narrow && (Math.abs(a.tier - b.tier) > 1 || Math.abs(a.lane - b.lane) > 1
+    || a.rows.length !== b.rows.length || a.rows.some(([t, e], i) => t !== b.rows[i][0] || Math.abs(e - b.rows[i][1]) > 1));
   /** Frames these parts; says whether a phone's spacing between rows and columns changed, which the parts' places
    * follow only once something moves them there. */
   function cameraTo(list: string[] | null | undefined, m: StageModel, instant = false, also?: StageModel, notes?: Set<string>): boolean {
-    const target = fit(list && list.length ? list : ids, m, also, notes);
-    const rowsMoved = target.pitch.rows.length !== pitch.rows.length || target.pitch.rows.some(([t, e], i) => t !== pitch.rows[i][0] || Math.abs(e - pitch.rows[i][1]) > 1);
-    const repitched = narrow && (Math.abs(target.pitch.tier - pitch.tier) > 1 || Math.abs(target.pitch.lane - pitch.lane) > 1 || rowsMoved);
+    const framed = list && list.length ? list : ids;
+    const target = fit(framed, m, also, notes);
+    const was = { ...pitch }, repitched = pitchMoved(target.pitch, pitch);
     Object.assign(pitch, target.pitch);
     if (!instant && !repitched) {
       const v = heading ?? view, pd = pads(), b = target.b;
       const inside = b.x0 >= v.x + pd.x / v.k && b.x1 <= v.x + (view.W - pd.x) / v.k && b.y0 >= v.y + pd.top / v.k && b.y1 <= v.y + (view.H - pd.bottom) / v.k;
-      if (inside && v.k / target.k > 0.84 && v.k / target.k < 1.2) return repitched;
+      if (inside && v.k / target.k > 0.84 && v.k / target.k < 1.2) {
+        if (!growing()) return repitched;
+        // the camera stays: a growing figure takes what this view holds (labels drawn at this view's zoom are larger in
+        // the world than at the frame's, so it takes no more than it was found to have room for); a fuller layout that
+        // this view doesn't hold moves the camera to the frame, which does (settleFuller)
+        const g = growIn(v, target.k, framed, m, also, notes ?? new Set());
+        if (g.ok) {
+          Object.assign(pitch, g.pitch);
+          boostTo(Math.max(1, g.boost * Math.min(1, ovs(target.k) / ovs(v.k))), instant);
+          return pitchMoved(was, pitch);
+        }
+      }
     }
+    let boost = 1;
+    if (growing()) {
+      const g = growIn(target, target.k, framed, m, also, notes ?? new Set());
+      Object.assign(pitch, g.pitch);
+      boost = g.boost;
+    }
+    const moved = narrow && (repitched || pitchMoved(was, pitch));
     const run = ++camRun;
-    heading = { k: target.k, x: target.x, y: target.y };
-    if (instant || reduce) { setView(target); heading = null; return repitched; }
-    const start = { k: view.k, x: view.x, y: view.y };
+    heading = { k: target.k, x: target.x, y: target.y, boost };
+    if (instant || reduce) { setView(heading); heading = null; return moved; }
+    const start = { k: view.k, x: view.x, y: view.y, boost: view.boost };
     realtime(T.camera, (p) => {
       if (run !== camRun) return;
       const q = easeInOut(p);
-      setView({ k: 1 / (1 / start.k + (1 / target.k - 1 / start.k) * q), x: start.x + (target.x - start.x) * q, y: start.y + (target.y - start.y) * q });
+      setView({ k: 1 / (1 / start.k + (1 / target.k - 1 / start.k) * q), x: start.x + (target.x - start.x) * q, y: start.y + (target.y - start.y) * q, boost: start.boost + (boost - start.boost) * q });
       if (p >= 1) heading = null;
     });
-    return repitched;
+    return moved;
+  }
+  /** A growing figure's boost changes while the camera stays put (or stays headed where it was going). */
+  function boostTo(boost: number, instant: boolean) {
+    if (Math.abs(boost - (heading ?? view).boost) < 0.005) return;
+    if (heading) {
+      // the camera's run under way carries it: run on from here to the same view with the new boost
+      const run = ++camRun, start = { k: view.k, x: view.x, y: view.y, boost: view.boost }, to = (heading = { ...heading, boost });
+      realtime(T.camera, (p) => {
+        if (run !== camRun) return;
+        const q = easeInOut(p);
+        setView({ k: 1 / (1 / start.k + (1 / to.k - 1 / start.k) * q), x: start.x + (to.x - start.x) * q, y: start.y + (to.y - start.y) * q, boost: start.boost + (to.boost - start.boost) * q });
+        if (p >= 1) heading = null;
+      });
+      return;
+    }
+    if (instant || reduce) { setView({ ...view, boost }); return; }
+    const run = ++camRun, from = view.boost;
+    realtime(T.camera, (p) => { if (run === camRun) setView({ ...view, boost: from + (boost - from) * easeInOut(p) }); });
   }
 
   // ---------- messages, notes and streams ----------
@@ -1138,6 +1254,7 @@ export function createStage(host: HTMLElement, scene: StageScene, options: Stage
       if (n !== narrow) {
         narrow = n;
         for (const f of figs) f.resize?.();
+        settleFuller();
         for (const id of ids) renderNode(id);
         if (cur >= 0) { if (looping) void go(cur, autoPlay); else handle.show(cur); return; }
         const m = model;
@@ -1145,6 +1262,9 @@ export function createStage(host: HTMLElement, scene: StageScene, options: Stage
         transitionTo(m, token, true).catch(swallow);
         return;
       }
+      // a phone's stage of another size may hold a growing figure's fuller layout where it didn't, or not where it did
+      const r = host.getBoundingClientRect();
+      if (growing() && `${Math.round(r.width)}x${Math.round(r.height)}` !== settledFor) settleFuller();
       cameraTo(cur >= 0 ? frameOf(cur) : null, cur >= 0 ? stateBefore(scene, cur + 1, choices) : model, true, undefined, cur >= 0 ? notesOf(cur) : undefined);
       for (const id of ids) pos[id] = spot(id, model);
       setView(view);
@@ -1174,6 +1294,7 @@ export function createStage(host: HTMLElement, scene: StageScene, options: Stage
     narrow: () => narrow,
     zoom: () => view.k,
     labelScale: (k?: number) => ovs(k ?? view.k),
+    grow: growth,
     model: () => model,
     step: () => cur,
     at: (id) => pos[id],
@@ -1193,6 +1314,7 @@ export function createStage(host: HTMLElement, scene: StageScene, options: Stage
     el,
   };
   figs = (options.figures ?? []).map((make) => make(ctx));
+  settleFuller();
   cameraTo(null, model, true);
   transitionTo(model, token, true).catch(swallow);
   resize?.observe(host);

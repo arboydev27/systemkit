@@ -7,12 +7,14 @@ import type { Figure, FigureFactory, Point, Token } from "./figure";
 import { applyEvent, cloneModel, initialModel, stepEvents, type Choices, type LogEntry, type LogState, type NodeState, type StageModel } from "./model";
 import type { Rect } from "./routing";
 import type { StageEvent } from "./types";
-import { LOG, capacity, nameWidth, rowGap, rowLayout, rowMetrics, stack, tileWidth, topBaseline, topHeight, trayDepth, type Row, type RowMetrics } from "./log-geometry";
+import { LOG, capacity, nameWidth, recordLines, rowGap, rowLayout, rowMetrics, stack, tileWidth, topBaseline, topHeight, trayDepth, wrappedTileWidth, type Row, type RowMetrics } from "./log-geometry";
 
 // the engine's part sizes, for keeping clear of a part's base, tag and load pill
 const BASE = 56, PH = 7, HALF_BASE_W = BASE * Math.cos(Math.PI / 6);
 const TYPES = new Set(["append", "cursor", "read", "roll", "compact", "flush", "truncate", "record", "bracket"]);
 const fmt = (n: number) => Math.round(n * 100) / 100;
+/** Records a phone's strip wants to show where its log has them, before it takes more room for more. */
+const ENOUGH = 4;
 /** A label scale, kept fine enough that 10px words stay 10px on screen. */
 const fmtScale = (n: number) => Math.round(n * 1e4) / 1e4;
 const clamp01 = (t: number) => Math.max(0, Math.min(1, t));
@@ -26,6 +28,9 @@ type Reserve = { top: Record<string, number>; lanes: Record<string, number> };
 type PartCfg = {
   node: string; side: "right" | "left" | "below"; logs: string[];
   tileW: number; slotW: number; cap: number; labelCol: number; trayW: number; reach: number;
+  /** On a phone with room to spare (the fuller layout): the logs' names as headings over their trays rather than in a
+   * column to their left, records with less room beside their words, and on two lines, where that fits more of them. */
+  head: boolean; lines: number; pad: number;
   /** What each step needs, so a row keeps its size through a step but only makes room for readers when it has some. */
   at: Map<number, Reserve>;
 };
@@ -37,6 +42,8 @@ type Leaving = { now: Num; gone: boolean; drop?: () => void };
 type TileD = Leaving & {
   key: string; log: string; rec: LogEntry; g: SVGGElement; top: SVGPathElement; band: SVGPathElement; text: SVGTextElement; strike: SVGLineElement;
   off: SVGTextElement; shown: string; wanted: string;
+  /** The words' lines as drawn, and a second strike for a record on two lines. */
+  lines: string[]; strike2?: SVGLineElement;
 };
 type PieceD = Leaving & { seg: number; g: SVGGElement; front: SVGPathElement; face: SVGPathElement; floor: SVGPathElement; lid: SVGPathElement; end: SVGPathElement };
 type MarkD = Leaving & { id: string; g: SVGGElement; mark: SVGPathElement; text: SVGTextElement; kind: "ptr" | "line" | "br"; tone: string; early?: number };
@@ -78,35 +85,65 @@ export const logFigure: FigureFactory = (ctx) => {
       }
     }
   }
-  const cfgs: [Map<string, PartCfg>, Map<string, PartCfg>] = [new Map(), new Map()];
+  let cfgs = new Map<string, PartCfg>();
   /** How wide a strip may be, in label pixels: on a phone the stage's width less its side padding; on a wide screen a
    * share of the stage, so the parts keep their room beside it. */
   function budget(narrow: boolean) {
     const w = ctx.layers.floor.ownerSVGElement?.getBoundingClientRect().width ?? (narrow ? 360 : 700);
     return narrow ? Math.max(230, Math.min(350, w - 36)) : Math.max(430, Math.min(560, w * 0.6));
   }
-  function cfgOf(node: string): PartCfg {
-    const narrow = ctx.narrow(), cache = cfgs[narrow ? 1 : 0];
-    const known = cache.get(node);
-    if (known) return known;
+  const nameOf = (id: string) => specs.find((l) => l.id === id)?.label ?? "";
+  /** How a part's strip is laid out. On a phone with room to spare (the fuller layout), a part whose logs never fold
+   * (two at most) puts their names over their trays as headings instead of in a column, and lets records take two lines
+   * where that fits more of them, so a strip shows more of its records. */
+  function layoutOf(node: string, narrow: boolean, fuller: boolean) {
     const logs = specs.filter((l) => l.node === node).map((l) => l.id);
-    const side = specs.find((l) => l.node === node && l.side)?.side ?? "right";
     const texts = models.flatMap((m) => logs.flatMap((id) => m.logs?.[id]?.records.map((r) => r.text) ?? []));
-    const tileW = tileWidth(texts);
-    const labelCol = Math.max(0, ...logs.map((id) => nameWidth(specs.find((l) => l.id === id)?.label ?? "")));
-    const slotW = Math.min(tileW, narrow ? 26 : 34);
-    const cap = capacity(budget(narrow), tileW, labelCol, slotW, narrow ? 5 : 8);
-    const cfg: PartCfg = { node, side, logs, tileW, slotW, cap, labelCol, trayW: 0, reach: 0, at: new Map() };
+    const most = Math.max(0, ...models.flatMap((m) => logs.map((id) => m.logs?.[id]?.records.length ?? 0)));
+    const room = budget(narrow), upTo = narrow ? 5 : 8, slotOf = (w: number) => Math.min(w, narrow ? 26 : 34);
+    const fit = (w: number, col: number) => capacity(room, w, col, slotOf(w), upTo);
+    let tileW = tileWidth(texts), labelCol = Math.max(0, ...logs.map((id) => nameWidth(nameOf(id)))), head = false, lines = 1, pad: number = LOG.pad;
+    if (narrow && fuller && logs.length <= 2) {
+      head = true; labelCol = 0;
+      // the first of these that shows the most records (four is plenty): one line as a rule, then less room beside the
+      // words, then two lines
+      const ways = [[LOG.pad, 1], [LOG.padTight, 1], [LOG.pad, 2], [LOG.padTight, 2]].map(([p, n]) => ({ p, n, w: n > 1 ? wrappedTileWidth(texts, p) : tileWidth(texts, p) }));
+      const shows = (w: number) => Math.min(fit(w, 0), most, ENOUGH), best = ways.reduce((a, b) => (shows(b.w) > shows(a.w) ? b : a));
+      tileW = best.w; pad = best.p;
+      if (best.n > 1) lines = Math.max(...texts.map((t) => recordLines(t, tileW, true, pad).length));
+    }
+    return { logs, tileW, labelCol, head, lines, pad, most, slotW: slotOf(tileW), cap: fit(tileW, labelCol) };
+  }
+  /** Whether the fuller layout shows more records for any part, up to four, on this stage: only then is it worth room. */
+  const gainCache = new Map<string, boolean>();
+  function fullerGains(): boolean {
+    const narrow = ctx.narrow(), key = `${narrow ? 1 : 0}|${budget(narrow)}`;
+    if (!gainCache.has(key)) gainCache.set(key, narrow && parts.some((node) => {
+      const a = layoutOf(node, narrow, false), b = layoutOf(node, narrow, true);
+      return Math.min(b.cap, b.most, ENOUGH) > Math.min(a.cap, a.most, ENOUGH);
+    }));
+    return gainCache.get(key)!;
+  }
+  function cfgOf(node: string): PartCfg {
+    const narrow = ctx.narrow(), fuller = narrow && ctx.grow().fuller && fullerGains(), key = `${narrow ? 1 : 0}${fuller ? 1 : 0}|${node}`;
+    const known = cfgs.get(key);
+    if (known) return known;
+    const side = specs.find((l) => l.node === node && l.side)?.side ?? "right";
+    const { logs, tileW, labelCol, head, lines, pad, slotW, cap } = layoutOf(node, narrow, fuller);
+    const cfg: PartCfg = { node, side, logs, tileW, slotW, cap, labelCol, head, lines, pad, trayW: 0, reach: 0, at: new Map() };
     for (const m of models) for (const id of logs) {
       const log = m.logs?.[id];
       if (!log) continue;
-      const row = rowLayout(log, { tileW, cap, slotW });
+      const row = rowLayout(log, rowOpts(cfg, id));
       cfg.trayW = Math.max(cfg.trayW, row.width);
       cfg.reach = Math.max(cfg.reach, row.reach);
     }
-    cache.set(node, cfg);
+    cfgs.set(key, cfg);
     return cfg;
   }
+  const rowOpts = (cfg: PartCfg, id: string, folded = false) => ({ tileW: cfg.tileW, cap: cfg.cap, slotW: cfg.slotW, folded, ...(cfg.head ? { head: nameWidth(nameOf(id)) } : {}) });
+  /** The scale the strips draw at: the stage's label scale, larger on a phone where the frame has room (FigureContext.grow). */
+  const scaleOf = (k?: number) => ctx.labelScale(k) * ctx.grow().boost;
   /** The lanes a part's rows keep over and under their trays for a step: what the step's busiest moment needs. */
   function reserve(cfg: PartCfg, step: number): Reserve {
     const known = cfg.at.get(step);
@@ -115,7 +152,7 @@ export const logFigure: FigureFactory = (ctx) => {
     for (const m of stepModels.get(step) ?? models) for (const id of cfg.logs) {
       const log = m.logs?.[id];
       if (!log) continue;
-      const row = rowLayout(log, { tileW: cfg.tileW, cap: cfg.cap, slotW: cfg.slotW });
+      const row = rowLayout(log, rowOpts(cfg, id));
       r.lanes[id] = Math.max(r.lanes[id] ?? 0, row.lanes);
       r.top[id] = Math.max(r.top[id] ?? 0, row.topLanes);
     }
@@ -148,7 +185,7 @@ export const logFigure: FigureFactory = (ctx) => {
   // ---------- where a part's strip goes ----------
   let plans = new WeakMap<StageModel, Map<string, Plan>>();
   function plan(node: string, m: StageModel, step = ctx.step()): Plan {
-    const narrow = ctx.narrow(), key = `${node}|${step}|${narrow ? 1 : 0}`;
+    const narrow = ctx.narrow(), key = `${node}|${step}|${narrow ? 1 : 0}${narrow && ctx.grow().fuller ? 1 : 0}`;
     let byModel = plans.get(m);
     const known = byModel?.get(key);
     if (known) return known;
@@ -157,9 +194,9 @@ export const logFigure: FigureFactory = (ctx) => {
     const crowded = ids.length > (narrow ? 2 : 3), active = activeAt(step);
     const rows = ids.map((id) => {
       const full = crowded && !active.has(id) ? 0 : 1;
-      const row = rowLayout(m.logs![id], { tileW: cfg.tileW, cap: cfg.cap, slotW: cfg.slotW, folded: !full });
+      const row = rowLayout(m.logs![id], rowOpts(cfg, id, !full));
       const top = res.top[id] ?? 0, lanes = res.lanes[id] ?? 0;
-      return { id, row, full, met: rowMetrics(full, top, lanes), y: 0, top, lanes };
+      return { id, row, full, met: rowMetrics(full, top, lanes, cfg.lines), y: 0, top, lanes };
     });
     const st = stack(rows.map((r) => ({ h: r.met.h, gap: rowGap(r.full) })));
     // the first tray's top recedes above the row where nothing is printed over it
@@ -195,20 +232,25 @@ export const logFigure: FigureFactory = (ctx) => {
   /** Where the other parts stand and how tall their strips are: as drawn now, or as model m has them. */
   type Others = { at(id: string): Point; h(id: string): number };
   /** The world point where the strip's (0, 0) lies: the left end of its first tray, the top of its first row. */
-  function anchor(node: string, p: Point, s: number, h: number, m: StageModel, others?: Others): Point {
+  /** s is the scale the strips draw at, ls the stage's label scale (its tags'): on a phone with room to spare the strips
+   * may draw larger (see scaleOf). */
+  function anchor(node: string, p: Point, s: number, h: number, m: StageModel, others?: Others, ls = s): Point {
     const cfg = cfgOf(node), n = m.nodes[node], left = leftOf(cfg), right = rightOf(cfg);
     const side = ctx.narrow() ? "below" : cfg.side;
     if (side === "below" && ctx.narrow()) {
       const mates = rowMates(node, m), at = (id: string) => (id === node ? p : m.nodes[id].visible ? others?.at(id) ?? ctx.goal(id, m) : ctx.goal(id, m));
       const row = rowParts(node, m);
-      let y = Math.max(...row.map((id) => at(id).y + BASE / 2 + PH - 4 - 6 * s + tagH(m.nodes[id]) * s)) + 7 * s;
+      let y = Math.max(...row.map((id) => at(id).y + BASE / 2 + PH - 4 - 6 * ls + tagH(m.nodes[id]) * ls)) + 7 * s;
       for (const id of mates) { if (id === node) break; y += ((others?.h(id) ?? plan(id, m).h) + MATE_GAP) * s; }
       // stacked strips line up on the left, their names in one column
       const L = Math.max(...mates.map((id) => leftOf(cfgOf(id)))), R = Math.max(...mates.map((id) => rightOf(cfgOf(id))));
       // strips shared by a row centre under the row; a lone strip as near under its own part as it can while staying
       // within the row's span, so the picture grows no wider (a strip wider than the span stays centred under the row)
       const xs = row.map((id) => at(id).x), x0 = Math.min(...xs), x1 = Math.max(...xs), half = ((L + R) / 2) * s;
-      const cx = mates.length > 1 || 2 * half >= x1 - x0 ? (x0 + x1) / 2 : Math.min(x1 - half, Math.max(x0 + half, at(node).x));
+      let cx = mates.length > 1 || 2 * half >= x1 - x0 ? (x0 + x1) / 2 : Math.min(x1 - half, Math.max(x0 + half, at(node).x));
+      // drawn larger where the frame has room, it slides over rather than out past the frame's edge
+      const g = ctx.grow();
+      if (g.boost > 1.001 && g.box && g.box.x1 - g.box.x0 >= 2 * half) cx = Math.min(g.box.x1 - half, Math.max(g.box.x0 + half, cx));
       return { x: cx - half + L * s, y };
     }
     if (side === "below") {
@@ -227,10 +269,10 @@ export const logFigure: FigureFactory = (ctx) => {
     }
     return { x: p.x + dx + left * s, y: y0 };
   }
-  function box(node: string, p: Point, s: number, m: StageModel, step?: number): Rect | null {
+  function box(node: string, p: Point, s: number, m: StageModel, step?: number, ls = s): Rect | null {
     const pl = plan(node, m, step);
     if (!pl.rows.length) return null;
-    const a = anchor(node, p, s, pl.h, m);
+    const a = anchor(node, p, s, pl.h, m, undefined, ls);
     return { x0: a.x - leftOf(pl.cfg) * s, y0: a.y, x1: a.x + rightOf(pl.cfg) * s, y1: a.y + pl.h * s };
   }
 
@@ -310,7 +352,7 @@ export const logFigure: FigureFactory = (ctx) => {
       id, sd, g, label, pieceG, tileG, offG, markG, slot, slotRect, slotOff, ell, clipRect,
       // sa and sb: the open slot steps aside while a record drops in (sa fades it, sb brings it back); clipX: where the
       // row's records are cut off on the left
-      now: { y: 0, full: 1, op: 0, top: 0, lanes: 0, slotX: 0, slotOp: 0, sa: 0, sb: 1, slotSwap: 1, ellX: 0, ellOp: 0, clipX: 0 }, gone: false,
+      now: { y: 0, full: 1, op: 0, top: 0, lanes: 0, hl: 0, slotX: 0, slotOp: 0, sa: 0, sb: 1, slotSwap: 1, ellX: 0, ellOp: 0, clipX: 0 }, gone: false,
       sorted: !!specs.find((l) => l.id === id)?.sorted,
       tiles: new Map(), pieces: new Map(), marks: new Map(), slotText: "",
     };
@@ -325,7 +367,17 @@ export const logFigure: FigureFactory = (ctx) => {
     text.textContent = rec.text;
     // a sorted log (a memtable) is found by key, not by offset: its ruler stays blank
     off.textContent = rd.sorted ? "" : String(rec.offset);
-    return { key, log: rd.id, rec, g, top, band, text, strike, off, now: { x: 0, op: 0, dy: 0, swap: 1 }, shown: rec.text, wanted: rec.text, gone: false };
+    return { key, log: rd.id, rec, g, top, band, text, strike, off, now: { x: 0, op: 0, dy: 0, swap: 1 }, shown: rec.text, wanted: rec.text, gone: false, lines: [rec.text] };
+  }
+  /** Put a record's words in its tile: on one line, or on two where its strip lets records take two (see layoutOf). */
+  function setWords(t: TileD, cfg: PartCfg) {
+    const lines = cfg.lines > 1 ? recordLines(t.shown, cfg.tileW, true, cfg.pad) : [t.shown];
+    if (lines.length === t.lines.length && lines.every((l, i) => l === t.lines[i]) && (lines.length > 1 || t.text.textContent === lines[0])) return;
+    t.lines = lines;
+    if (lines.length === 1) { t.text.textContent = lines[0]; return; }
+    t.text.textContent = "";
+    for (const l of lines) el("tspan", {}, t.text).textContent = l;
+    t.strike2 ??= el("line", { class: styles.strike }, t.g);
   }
   const toneClass = (tone: string) => (tone === "work" ? styles.work : tone === "hot" ? styles.hot : tone === "quiet" ? styles.quiet : "");
   function setTileClass(t: TileD) {
@@ -380,9 +432,9 @@ export const logFigure: FigureFactory = (ctx) => {
         let rd = sd.rows.get(rp.id);
         const fresh = !rd || rd.gone;
         // a row that arrives unfolds from a sliver where it will lie
-        if (!rd) { rd = makeRow(sd, rp.id); sd.rows.set(rp.id, rd); Object.assign(rd.now, { y: rp.y, full: 0, top: rp.top, lanes: rp.lanes }); }
+        if (!rd) { rd = makeRow(sd, rp.id); sd.rows.set(rp.id, rd); Object.assign(rd.now, { y: rp.y, full: 0, top: rp.top, lanes: rp.lanes, hl: rp.row.headLane }); }
         rd.gone = false;
-        aim(rd.now, { y: rp.y, full: rp.full, op: 1, top: rp.top, lanes: rp.lanes }, fresh ? 0.25 : 0, 1, ctx.ease.inOut);
+        aim(rd.now, { y: rp.y, full: rp.full, op: 1, top: rp.top, lanes: rp.lanes, hl: rp.row.headLane }, fresh ? 0.25 : 0, 1, ctx.ease.inOut);
         entering += reconcileRow(rd, rp, m.logs![rp.id], o);
       }
       for (const [id, rd] of sd.rows) {
@@ -553,38 +605,45 @@ export const logFigure: FigureFactory = (ctx) => {
 
   function currentHeight(sd: StackD) {
     let h = 0;
-    for (const rd of sd.rows.values()) h = Math.max(h, rd.now.y + rowMetrics(rd.now.full, rd.now.top, rd.now.lanes).h * Math.min(1, rd.now.op * 1.5));
+    const lines = cfgOf(sd.node).lines;
+    for (const rd of sd.rows.values()) h = Math.max(h, rd.now.y + rowMetrics(rd.now.full, rd.now.top, rd.now.lanes, lines).h * Math.min(1, rd.now.op * 1.5));
     return h;
   }
   const drawnNow: Others = { at: (id) => ctx.at(id) ?? ctx.goal(id, ctx.model()), h: (id) => (stacks.has(id) ? currentHeight(stacks.get(id)!) : 0) };
   function stackAnchorNow(sd: StackD): Point {
     const p = ctx.at(sd.node) ?? ctx.goal(sd.node, ctx.model());
-    return anchor(sd.node, p, ctx.labelScale(), currentHeight(sd), ctx.model(), drawnNow);
+    return anchor(sd.node, p, scaleOf(), currentHeight(sd), ctx.model(), drawnNow, ctx.labelScale());
   }
   /** Where a tile stands in the world now: the top-left of its face. */
   function tileWorld(rd: RowD, t: TileD): Point {
-    const a = stackAnchorNow(rd.sd), s = ctx.labelScale(), met = rowMetrics(rd.now.full, rd.now.top, rd.now.lanes);
+    const a = stackAnchorNow(rd.sd), s = scaleOf(), met = rowMetrics(rd.now.full, rd.now.top, rd.now.lanes, cfgOf(rd.sd.node).lines);
     return { x: a.x + t.now.x * s, y: a.y + (rd.now.y + met.tileY + t.now.dy) * s };
   }
 
   // ---------- records flying from one strip to another (a flush, a merge), over everything ----------
   const flightG = el("g", { class: styles.logs }, ctx.layers.top);
-  type Flight = { g: SVGGElement; face: SVGPathElement; band: SVGPathElement; text: SVGTextElement; strike: SVGLineElement; from: Point; w0: number; to: () => { p: Point; w: number } | null; now: Num };
+  type Flight = { g: SVGGElement; face: SVGPathElement; band: SVGPathElement; text: SVGTextElement; strike: SVGLineElement; from: Point; w0: number; h0: number; to: () => { p: Point; w: number; h: number } | null; now: Num };
+  /** How tall a part's record tiles stand (taller where its records take two lines). */
+  const tileHOf = (cfg: PartCfg) => LOG.tileH + (cfg.lines - 1) * LOG.line;
   let flights: Flight[] = [];
   const nodeOfLog = (id: string) => specs.find((l) => l.id === id)?.node ?? "";
   /** A record lifts off where it stands and lands on its tile in another strip, which shows once it is there. */
-  function fly(rec: LogEntry, from: Point, w0: number, toLog: string, toKey: string, d0: number, d1: number) {
+  function fly(rec: LogEntry, from: Point, src: PartCfg, toLog: string, toKey: string, d0: number, d1: number) {
     const g = el("g", { class: [styles.tile, toneClass(rec.tone ?? ""), rec.tomb ? styles.tomb : ""].filter(Boolean).join(" ") }, flightG);
     const band = el("path", { class: styles.band }, g), face = el("path", { class: styles.face }, g);
     const text = el("text", { class: styles.text, "text-anchor": "middle" }, g);
-    text.textContent = rec.text;
+    const dst = cfgOf(nodeOfLog(toLog)), lines = dst.lines > 1 ? recordLines(rec.text, dst.tileW, true, dst.pad) : [rec.text];
+    // it carries its words as it will show them where it lands
+    if (lines.length > 1) for (const l of lines) el("tspan", { x: 0 }, text).textContent = l;
+    else text.textContent = rec.text;
+    const w0 = src.tileW, h0 = tileHOf(src);
     // a tombstone keeps its strike on the way (the class shows it only on a tombstone)
     const strike = el("line", { class: styles.strike }, g);
     const f: Flight = {
-      g, face, band, text, strike, from, w0, now: { t: 0 },
+      g, face, band, text, strike, from, w0, h0, now: { t: 0 },
       to() {
         const rd = rowOf(toLog), t = rd && (rd.tiles.get(toKey) ?? [...rd.tiles.values()].filter((x) => !x.gone).pop());
-        return rd && t ? { p: tileWorld(rd, t), w: cfgOf(nodeOfLog(toLog)).tileW } : null;
+        return rd && t ? { p: tileWorld(rd, t), w: dst.tileW, h: tileHOf(dst) } : null;
       },
     };
     flights.push(f);
@@ -593,15 +652,17 @@ export const logFigure: FigureFactory = (ctx) => {
   function dropFlights() { for (const f of flights) f.g.remove(); flights = []; }
   function paintFlights(s: number) {
     for (const f of flights) {
-      const q = f.now.t, to = f.to() ?? { p: f.from, w: f.w0 }, w = f.w0 + (to.w - f.w0) * q;
+      const q = f.now.t, to = f.to() ?? { p: f.from, w: f.w0, h: f.h0 }, w = f.w0 + (to.w - f.w0) * q, h = f.h0 + (to.h - f.h0) * q;
       const x = f.from.x + (to.p.x - f.from.x) * q, y = f.from.y + (to.p.y - f.from.y) * q - Math.sin(Math.PI * q) * 22 * s;
       f.g.setAttribute("transform", `translate(${fmt(x)} ${fmt(y)}) scale(${fmtScale(s)})`);
-      f.band.setAttribute("d", roundRect(0, LOG.tileH - 3.2, w, LOG.band + 3.2, 3.2));
-      f.face.setAttribute("d", roundRect(0, 0, w, LOG.tileH, 3.2));
-      f.text.setAttribute("x", String(fmt(w / 2))); f.text.setAttribute("y", String(fmt(LOG.tileH / 2 + 3.7)));
-      const tw = Math.min(w - 10, (f.text.textContent ?? "").length * LOG.mono);
+      f.band.setAttribute("d", roundRect(0, h - 3.2, w, LOG.band + 3.2, 3.2));
+      f.face.setAttribute("d", roundRect(0, 0, w, h, 3.2));
+      const spans = [...f.text.children];
+      if (spans.length) spans.forEach((sp, i) => { sp.setAttribute("x", String(fmt(w / 2))); sp.setAttribute("y", String(fmt(h / 2 - LOG.line / 2 + i * LOG.line + 3.7))); });
+      else { f.text.setAttribute("x", String(fmt(w / 2))); f.text.setAttribute("y", String(fmt(h / 2 + 3.7))); }
+      const tw = Math.min(w - 10, Math.max(...(spans.length ? spans : [f.text]).map((e) => (e.textContent ?? "").length)) * LOG.mono);
       f.strike.setAttribute("x1", String(fmt(w / 2 - tw / 2 - 1))); f.strike.setAttribute("x2", String(fmt(w / 2 + tw / 2 + 1)));
-      f.strike.setAttribute("y1", String(fmt(LOG.tileH / 2))); f.strike.setAttribute("y2", String(fmt(LOG.tileH / 2)));
+      f.strike.setAttribute("y1", String(fmt(h / 2))); f.strike.setAttribute("y2", String(fmt(h / 2)));
     }
   }
 
@@ -620,13 +681,13 @@ export const logFigure: FigureFactory = (ctx) => {
   }
 
   function paint() {
-    const s = ctx.labelScale(), m = ctx.model(), early = !busy && drawn !== null && m !== drawn;
+    const s = scaleOf(), ls = ctx.labelScale(), m = ctx.model(), early = !busy && drawn !== null && m !== drawn;
     // a phone draws labels under their size, so there its offsets are set as large as the records they number
     root.classList.toggle(styles.phone, ctx.narrow());
     for (const sd of stacks.values()) {
       const p = ctx.at(sd.node);
       if (!p || sd.now.op <= 0.001 && !sd.rows.size) { sd.g.style.visibility = "hidden"; continue; }
-      const cfg = cfgOf(sd.node), a = anchor(sd.node, p, s, currentHeight(sd), m, drawnNow);
+      const cfg = cfgOf(sd.node), a = anchor(sd.node, p, s, currentHeight(sd), m, drawnNow, ls);
       sd.g.setAttribute("transform", `translate(${fmt(a.x)} ${fmt(a.y)}) scale(${fmtScale(s)})`);
       sd.g.style.opacity = String(fmt(sd.now.op));
       sd.g.style.visibility = sd.now.op > 0.001 ? "" : "hidden";
@@ -636,7 +697,7 @@ export const logFigure: FigureFactory = (ctx) => {
   }
 
   function paintRow(rd: RowD, cfg: PartCfg) {
-    const n = rd.now, met = rowMetrics(n.full, n.top, n.lanes), words = met.words;
+    const n = rd.now, met = rowMetrics(n.full, n.top, n.lanes, cfg.lines), words = met.words;
     rd.g.setAttribute("transform", `translate(0 ${fmt(n.y)})`);
     rd.g.style.opacity = String(fmt(n.op));
     rd.g.classList.toggle(styles.thin, n.full < 0.5);
@@ -657,8 +718,17 @@ export const logFigure: FigureFactory = (ctx) => {
       pd.floor.setAttribute("d", real ? `M${fmt(x0 + tr)} ${fmt(bottom - 0.5)}L${fmt(x0 + tr + sh * 1.732)} ${fmt(bottom + sh)}H${fmt(x1 + sh * 1.732)}L${fmt(x1 + dx + sh * 0.9)} ${fmt(bottom - dy + sh * 0.5)}L${fmt(x1 + dx)} ${fmt(bottom - dy - 0.5)}Z` : "");
       pd.g.style.opacity = String(fmt(pd.now.op));
     }
-    rd.label.setAttribute("x", String(-LOG.labelGap));
-    rd.label.setAttribute("y", String(fmt(met.tileY + (tileH + bandH) / 2 + 4.2)));
+    if (cfg.head) {
+      // the log's name as a heading over the tray's left end, in the first lane over it
+      rd.label.setAttribute("text-anchor", "start");
+      rd.label.setAttribute("x", String(LOG.padX));
+      rd.label.setAttribute("y", String(fmt(met.trayY - topBaseline(n.hl) * n.full)));
+      rd.label.style.opacity = String(fmt(words));
+    } else {
+      if (rd.label.getAttribute("text-anchor") !== "end") { rd.label.setAttribute("text-anchor", "end"); rd.label.style.opacity = ""; }
+      rd.label.setAttribute("x", String(-LOG.labelGap));
+      rd.label.setAttribute("y", String(fmt(met.tileY + (tileH + bandH) / 2 + 4.2)));
+    }
     // records
     for (const t of rd.tiles.values()) {
       const tn = t.now;
@@ -666,13 +736,27 @@ export const logFigure: FigureFactory = (ctx) => {
       t.g.style.opacity = String(fmt(tn.op));
       t.band.setAttribute("d", roundRect(0, tileH - r, w, bandH + r, r));
       t.top.setAttribute("d", roundRect(0, 0, w, tileH, r));
-      if (tn.swap >= 0.5 && t.shown !== t.wanted) { t.shown = t.wanted; t.text.textContent = t.wanted; }
+      if (tn.swap >= 0.5 && t.shown !== t.wanted) t.shown = t.wanted;
+      setWords(t, cfg);
       t.text.setAttribute("x", String(fmt(w / 2))); t.text.setAttribute("y", String(fmt(tileH / 2 + 3.7)));
       t.text.style.opacity = String(fmt(words * Math.abs(1 - 2 * Math.min(1, tn.swap)) ** 0.8));
-      const tw = Math.min(w - 10, t.shown.length * LOG.mono);
-      t.strike.setAttribute("x1", String(fmt(w / 2 - tw / 2 - 1))); t.strike.setAttribute("x2", String(fmt(w / 2 + tw / 2 + 1)));
-      t.strike.setAttribute("y1", String(fmt(tileH / 2))); t.strike.setAttribute("y2", String(fmt(tileH / 2)));
-      t.strike.style.opacity = String(fmt(words));
+      if (t.lines.length > 1) {
+        // two lines about the tile's middle, each struck through on its own
+        const y0 = tileH / 2 - LOG.line / 2;
+        [...t.text.children].forEach((sp, i) => { sp.setAttribute("x", String(fmt(w / 2))); sp.setAttribute("y", String(fmt(y0 + i * LOG.line + 3.7))); });
+        t.lines.forEach((l, i) => {
+          const st = i ? t.strike2! : t.strike, tw = Math.min(w - 10, l.length * LOG.mono);
+          st.setAttribute("x1", String(fmt(w / 2 - tw / 2 - 1))); st.setAttribute("x2", String(fmt(w / 2 + tw / 2 + 1)));
+          st.setAttribute("y1", String(fmt(y0 + i * LOG.line))); st.setAttribute("y2", String(fmt(y0 + i * LOG.line)));
+          st.style.opacity = String(fmt(words));
+        });
+      } else {
+        const tw = Math.min(w - 10, t.shown.length * LOG.mono);
+        t.strike.setAttribute("x1", String(fmt(w / 2 - tw / 2 - 1))); t.strike.setAttribute("x2", String(fmt(w / 2 + tw / 2 + 1)));
+        t.strike.setAttribute("y1", String(fmt(tileH / 2))); t.strike.setAttribute("y2", String(fmt(tileH / 2)));
+        t.strike.style.opacity = String(fmt(words));
+        t.strike2?.style.setProperty("opacity", "0");
+      }
       t.off.setAttribute("x", String(fmt(tn.x + w / 2)));
       t.off.setAttribute("y", String(fmt(met.rulerY + met.ruler / 2 + 3.5)));
       t.off.style.opacity = String(fmt(words * clamp01(tn.op * 1.4 - 0.4)));
@@ -778,8 +862,8 @@ export const logFigure: FigureFactory = (ctx) => {
         });
       }
       reconcile(after, { incoming: new Map([[e.to, new Set(launch.map((l) => l.key))]]), vanish });
-      const w0 = cfgOf(nodeOfLog(e.from)).tileW;
-      launch.forEach((l, i) => { const d0 = Math.min(0.32, i * 0.07); fly(l.rec, l.from, w0, e.to, l.key, d0, d0 + 0.62); });
+      const from = cfgOf(nodeOfLog(e.from));
+      launch.forEach((l, i) => { const d0 = Math.min(0.32, i * 0.07); fly(l.rec, l.from, from, e.to, l.key, d0, d0 + 0.62); });
       await run(1250, tk, false);
       return;
     }
@@ -793,7 +877,7 @@ export const logFigure: FigureFactory = (ctx) => {
       }
       await ctx.after(420, tk);
       // survivors of the merged logs fly into this one
-      const launch: { rec: LogEntry; from: Point; key: string; w0: number }[] = [], vanish = new Set<string>();
+      const launch: { rec: LogEntry; from: Point; key: string; src: PartCfg }[] = [], vanish = new Set<string>();
       const outKeys = keys(out.records);
       for (const id of e.merge ?? []) {
         const rd = rowOf(id), srcLog = before.logs?.[id];
@@ -802,12 +886,12 @@ export const logFigure: FigureFactory = (ctx) => {
         srcLog.records.forEach((r, i) => {
           const j = out.records.findIndex((x) => same(x, r)), t = rd.tiles.get(sk[i]);
           if (j < 0 || !t || t.gone || log.records.some((x) => same(x, r))) return;
-          launch.push({ rec: out.records[j], from: tileWorld(rd, t), key: outKeys[j], w0: cfgOf(nodeOfLog(id)).tileW });
+          launch.push({ rec: out.records[j], from: tileWorld(rd, t), key: outKeys[j], src: cfgOf(nodeOfLog(id)) });
           vanish.add(`${id}:${sk[i]}`);
         });
       }
       reconcile(after, { incoming: new Map([[e.log, new Set(launch.map((l) => l.key))]]), vanish });
-      launch.forEach((l, i) => { const d0 = Math.min(0.3, i * 0.06); fly(l.rec, l.from, l.w0, e.log, l.key, d0, d0 + 0.62); });
+      launch.forEach((l, i) => { const d0 = Math.min(0.3, i * 0.06); fly(l.rec, l.from, l.src, e.log, l.key, d0, d0 + 0.62); });
       await run(launch.length ? 1150 : 900, tk, false);
       unmark(doomed);
       return;
@@ -834,11 +918,11 @@ export const logFigure: FigureFactory = (ctx) => {
   const fig: Figure = {
     handles: (e) => TYPES.has(e.type),
     bounds(m, k, list) {
-      const s = ctx.labelScale(k);
+      const ls = ctx.labelScale(k), s = ls * ctx.grow().boost;
       let b: Rect | null = null;
       for (const node of parts) {
         if (!list.includes(node) || !m.nodes[node]?.visible) continue;
-        const r = box(node, ctx.goal(node, m), s, m);
+        const r = box(node, ctx.goal(node, m), s, m, undefined, ls);
         if (r) b = b ? { x0: Math.min(b.x0, r.x0), y0: Math.min(b.y0, r.y0), x1: Math.max(b.x1, r.x1), y1: Math.max(b.y1, r.y1) } : r;
       }
       return b;
@@ -846,15 +930,16 @@ export const logFigure: FigureFactory = (ctx) => {
     below(id, m) {
       if (!ctx.narrow() || !parts.includes(id)) return 0;
       if (!plan(id, m).rows.length) return 0;
-      // the strips of a row's parts stack under it
-      return rowMates(id, m).reduce((sum, x, i) => sum + plan(x, m).h + (i ? MATE_GAP : 0), 0) + 12;
+      // the strips of a row's parts stack under it (drawn larger where the frame has room)
+      return (rowMates(id, m).reduce((sum, x, i) => sum + plan(x, m).h + (i ? MATE_GAP : 0), 0) + 12) * ctx.grow().boost;
     },
-    obstacles(id, at, m, s) {
+    grows: () => fullerGains(),
+    obstacles(id, at, m, ls) {
       if (!parts.includes(id)) return [];
       const pl = plan(id, m);
       if (!pl.rows.length) return [];
       // each row as far as it is drawn now (its tray, its name, its cursors), so links and resting messages can come close
-      const a = anchor(id, at, s, pl.h, m), left = leftOf(pl.cfg), pad = 3 * s;
+      const s = ls * ctx.grow().boost, a = anchor(id, at, s, pl.h, m, undefined, ls), left = leftOf(pl.cfg), pad = 3 * s;
       return pl.rows.map(({ row, met, full, y }) => {
         const { dx, dy } = trayDepth(full);
         return {
@@ -902,7 +987,7 @@ export const logFigure: FigureFactory = (ctx) => {
       }
     },
     layout: paint,
-    resize() { cfgs[0].clear(); cfgs[1].clear(); plans = new WeakMap(); },
+    resize() { cfgs.clear(); gainCache.clear(); plans = new WeakMap(); },
     destroy() { root.remove(); flightG.remove(); },
   };
   return fig;

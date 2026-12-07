@@ -24,6 +24,9 @@ export type FigureContext = {
   zoom(): number;
   /** The scale that keeps a flat label (tag, pill, note) its size on screen at zoom k, down to a floor. */
   labelScale(k?: number): number;
+  /** On a phone, the room the frame spares that a figure which grows (Figure.grows) may take: while the camera works out
+   * a frame, what it is trying; otherwise what the frame shown holds. Elsewhere, and for other figures, none. */
+  grow(): Growth;
   /** The stage's state as drawn, and the step playing (-1 before the first). */
   model(): StageModel;
   step(): number;
@@ -54,6 +57,11 @@ export type FigureContext = {
   el<K extends keyof SVGElementTagNameMap>(tag: K, attrs?: Record<string, string | number>, parent?: Element): SVGElementTagNameMap[K];
 };
 
+/** Room a phone's frame spares a figure: `fuller`, its fuller layout (the scene keeps it or not throughout), and `boost`,
+ * how much larger than the label scale it may draw its own words (1 is the label scale); `box`, the frame it keeps within
+ * as it draws larger (in world units), sliding over rather than out past an edge. */
+export type Growth = { fuller: boolean; boost: number; box?: Rect };
+
 export type Figure = {
   /** Which events this figure plays. A timeline also takes packets, which become messages between lifelines. */
   handles(e: StageEvent): boolean;
@@ -63,6 +71,10 @@ export type Figure = {
   bounds(m: StageModel, k: number, list: string[]): Rect | null;
   /** On a phone, how much room (in label pixels, before label scaling) the figure takes under a part, so tiers space out. */
   below?(id: string, m: StageModel): number;
+  /** On a phone, the figure takes room the frame spares (FigureContext.grow) without the camera framing anything
+   * differently: drawn larger as far as the frame holds, and in its fuller layout where every step's frame holds that.
+   * Says whether it has a fuller layout worth trying. */
+  grows?(): boolean;
   /** Boxes beside a part that links must keep clear of, at label scale s. */
   obstacles?(id: string, at: Point, m: StageModel, s: number): Rect[];
   /** Bring the drawing to model m: animate the change unless `instant` (a linked step, reduced motion, a resize). */
