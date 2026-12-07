@@ -457,9 +457,10 @@ export function placeLabels(g: Layout, specs: LabelSpec[], s: number, se: number
     for (const b of tags) sc += area(grown(box, 8 * s - pad), b) * 0.5;
     const wide = grown(box, more);
     slots.forEach((o, i) => { if (i !== self && !o.hidden) sc += on(o.pick.box) + area(wide, grown(o.pick.box, more)) * 0.3; });
-    // on a phone a mark's or span's label across a neighbour's rail reads as that lifeline's, and two lines give it room
-    // to avoid one (a message's pill belongs to no lifeline, and keeps the old weight)
-    const railCost = g.across || kind === "message" ? 0.6 : 1.5;
+    // on a phone a mark's or span's label across a neighbour's rail reads as that lifeline's: two lines, beside the dot or
+    // hung under (over) it, nearly always give it room to avoid one, so it costs five times a message's pill, which
+    // belongs to no lifeline and keeps the old weight
+    const railCost = g.across || kind === "message" ? 0.6 : 3;
     rails.forEach((b, i) => { if (i !== lane) sc += area(box, b) * railCost; });
     // a span's words over another sleeve on its own lifeline read as that one's heading: as bad as covering a part (they
     // may rest right by it, over or under it, as by their own)
@@ -560,12 +561,16 @@ export function placeLabels(g: Layout, specs: LabelSpec[], s: number, se: number
         if (sp.w2 !== undefined && sp.w2 < sp.w) {
           const hw2 = (sp.w2 / 2) * s, hh2 = 18 * s;
           const at2 = (x: number, y: number, st?: Pt): Resting => ({ key: sp.key, at: { x, y }, ...(st ? { stem: st } : {}), wrap: true, box: boxAt(x, y, hw2, hh2) });
-          const beside2 = (side: number) => { const x = p.x + side * (RAIL.w / 2 + stem + hw2); return at2(x, p.y, { x: x - side * hw2, y: p.y }); };
+          const beside2 = (side: number, dy = 0) => { const x = p.x + side * (RAIL.w / 2 + stem + hw2); return at2(x, p.y + dy, { x: x - side * hw2, y: p.y }); };
           const put2 = (pref: number, c: Resting) => { if (offParts(c)) put(pref, c); };
           for (const side of sides) put2(8, beside2(side));
-          const below2 = p.y + 4 * s + stem + hh2, above2 = p.y - 4 * s - stem - hh2;
-          for (const y of [below2, above2]) put2(24, at2(p.x, y, { x: p.x, y: y < p.y ? y + hh2 : y - hh2 }));
-          for (const far of [14, 26]) for (const y of [below2 + far * s, above2 - far * s]) put2(30 + far, at2(p.x, y, { x: p.x, y: y < p.y ? y + hh2 : y - hh2 }));
+          // a little higher or lower, the stem still meeting its straight side (its round corners take 11 of its 18)
+          for (const side of sides) for (const dy of [7 * s, -7 * s]) put2(14, beside2(side, dy));
+          const below2 = p.y + 4 * s + stem + hh2, above2 = p.y - 4 * s - stem - hh2, lean2 = Math.max(0, hw2 - 12 * s);
+          const hang2 = (dx: number, y: number) => at2(p.x + dx, y, { x: p.x, y: y < p.y ? y + hh2 : y - hh2 });
+          // hung under (over) the dot, centred or leaning to one side, the stem still meeting its straight edge
+          for (const y of [below2, above2]) for (const dx of [0, ...sides.map((side) => side * lean2)]) put2(24, hang2(dx, y));
+          for (const far of [14, 26]) for (const y of [below2 + far * s, above2 - far * s]) for (const dx of [0, ...sides.map((side) => side * lean2)]) put2(30 + far, hang2(dx, y));
         }
       }
       choose(sp, cands, undefined, sp.lane);
@@ -589,7 +594,8 @@ export function placeLabels(g: Layout, specs: LabelSpec[], s: number, se: number
         const put = (pref: number, c: Resting) => cands.push({ ...c, pref: pref * s * s });
         for (const side of sides) put(0, beside(side, h)), put(6, beside(side, h + 7 * s));
         put(10, label(p.x, p.y - 6 - h, "middle"));
-        for (const side of sides) put(16, beside(side, -h - 2 * s)), put(24, beside(side, h + 15 * s)), put(40, beside(side, h + 30 * s));
+        // (or ending level with its start: the room a line arriving just before it and one leaving with it may leave)
+        for (const side of sides) put(16, beside(side, -h - 2 * s)), put(18, beside(side, -h)), put(24, beside(side, h + 15 * s)), put(40, beside(side, h + 30 * s));
         // or on two lines, about half as wide, beside the sleeve (over its start a second line would reach the part's head)
         if (sp.w2 !== undefined && sp.w2 < sp.w) {
           const w2 = sp.w2 * s, h2 = 14 * s;
