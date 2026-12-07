@@ -105,6 +105,54 @@ test("a link keeps the shape it was given while its parts move", () => {
   assert.equal(kept.shape, first.shape);
 });
 
+test("a link drawn by name runs exactly as it was planned, its ports where they were spread or moved to", () => {
+  // the stage plans each link where the parts are headed and draws it by name; drawn again from the middles of its faces,
+  // a link ran somewhere the plan never chose (into a tag the plan had kept clear of)
+  for (const tag of [110, 150, 190]) for (const l2 of [-1, -0.5, 0, 0.5, 1]) for (const [t3, l3] of [[1, 1.5], [2, -1], [2, 0], [2, 1]]) {
+    const nodes = [part("a", place(0, 0), { tag }), part("b", place(1, l2), { tag }), part("c", place(t3, l3), { tag })];
+    const links = [{ id: 0, a: "a", b: "b" }, { id: 1, a: "a", b: "c" }, { id: 2, a: "b", b: "c" }];
+    const plan = routeLinks(nodes, links, wide);
+    const drawn = routeLinks(nodes, links, { ...wide, force: new Map(plan.map((r) => [r.id, r.shape])) });
+    drawn.forEach((r, i) => r.pts.forEach((p, k) => assert.ok(len(p, plan[i].pts[k]) < 0.05, `tag ${tag}, ${l2}, ${t3}/${l3}: ${r.a}>${r.b} moved`)));
+  }
+});
+
+test("two neighbours with wide tags link with one corner, its ports toward their faces' ends, not a zig-zag into the back", () => {
+  const nodes = [part("a", place(0, 0), { tag: 140 }), part("b", place(1, 0), { tag: 140 })];
+  const [r] = routeLinks(nodes, [{ id: 0, a: "a", b: "b" }], wide);
+  assert.equal(r.pts.length, 3, r.shape);
+  assert.ok(isFront(r.from) && isFront(r.to), r.shape);
+  assert.deepEqual(routeProblems(nodes, [r]), []);
+});
+
+test("a run too short to read left by fanning ports out is tidied away: a port slides until it straightens or grows", () => {
+  // a part with links to two parts of the next tier, one beside the other down the floor's diagonal
+  for (const [tag, l2] of [[150, -1], [150, -0.5], [190, -1], [190, -0.5]]) {
+    const nodes = [part("a", place(0, 0), { tag }), part("b", place(1, l2), { tag }), part("c", place(1, 1.5), { tag })];
+    const links = [{ id: 0, a: "a", b: "b" }, { id: 1, a: "a", b: "c" }, { id: 2, a: "b", b: "c" }];
+    // as the stage draws them: planned, then drawn by name
+    const plan = routeLinks(nodes, links, wide), routes = routeLinks(nodes, links, { ...wide, force: new Map(plan.map((r) => [r.id, r.shape])) });
+    for (const r of routes) for (const d of runs(r.pts)) assert.ok(d.l < 0.5 || d.l >= 14, `tag ${tag}, lane ${l2}: ${r.a}>${r.b} ${r.shape} has a ${d.l.toFixed(1)} run`);
+    assert.deepEqual(routeProblems(nodes, routes), []);
+  }
+});
+
+test("a link keeps to the route it is headed for while that keeps clear, and leaves it where it runs into something", () => {
+  const nodes = [part("a", place(0, 0)), part("b", place(1, 0))];
+  const [fresh] = routeLinks(nodes, [{ id: 0, a: "a", b: "b" }], wide);
+  // a route of its own picks back changes nothing
+  const [same] = routeLinks(nodes, [{ id: 0, a: "a", b: "b" }], { ...wide, prefer: new Map([[0, fresh.pick]]) });
+  assert.equal(same.shape, fresh.shape);
+  // over the back of both parts reads a little worse, but it is clear, so the link stays on it
+  const [kept] = routeLinks(nodes, [{ id: 0, a: "a", b: "b" }], { ...wide, prefer: new Map([[0, "L-V+U@0,0"]]) });
+  assert.equal(kept.shape.split("@")[0], "L-V+U");
+  // with a part standing in that way, it takes the clear way
+  const blocked = [...nodes, part("c", place(0.5, -0.9))];
+  const [moved] = routeLinks(blocked, [{ id: 0, a: "a", b: "b" }], { ...wide, prefer: new Map([[0, "L-V+U@0,0"]]) });
+  assert.notEqual(moved.shape.split("@")[0], "L-V+U");
+  assert.deepEqual(routeProblems(blocked, [moved]), []);
+});
+
 test("corners round off without leaving the route's ends", () => {
   const pts = [{ x: 0, y: 0 }, { x: 100, y: 58 }, { x: 200, y: 0 }];
   const out = rounded(pts, 14);

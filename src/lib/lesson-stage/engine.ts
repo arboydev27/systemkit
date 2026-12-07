@@ -373,21 +373,40 @@ export function createStage(host: HTMLElement, scene: StageScene, options: Stage
   }
   const gapAt = (s: number) => 8 * s;
   /** Routes for the links in `list` with every visible part of `m` standing where `place` says. */
-  function routesFor(m: StageModel, list: LinkEl[], place: (id: string) => Point | undefined, s: number, force?: Map<number, string>, rough = false) {
+  function routesFor(m: StageModel, list: LinkEl[], place: (id: string) => Point | undefined, s: number, force?: Map<number, string>, rough = false, prefer?: Map<number, string>) {
     const nodes: RouteNode[] = [];
     for (const id of ids) { const p = place(id); if (p && (m.nodes[id].visible || shown[id].visible)) nodes.push(routeNode(id, p, m, s)); }
     const links = list.map((L) => ({ id: linkEls.indexOf(L), a: L.a, b: L.b, quiet: !!focusList && !(focusList.includes(L.a) && focusList.includes(L.b)) }));
-    return { nodes, links, run: () => routeLinks(nodes, links, { narrow, gap: gapAt(s), force, rough }) };
+    return { nodes, links, run: () => routeLinks(nodes, links, { narrow, gap: gapAt(s), force, rough, prefer }) };
   }
   type Drawn = { rt: Route; gaps: [number, number][]; from: Face; to: Face; pts: Point[] };
   let drawnRoutes = new Map<LinkEl, Drawn>(), drawnKey = "", planKey = "";
   let plan = new Map<number, string>();
+  /** Redraws of what rides the links, run when their routes change (`following` while they run). */
+  const followers = new Set<() => void>();
+  let following = false;
+  // where the current step settles: its model (for this step and these choices) and the routes its links end on
+  let endFor = "", endModel: StageModel | null = null, endKey = "", endPlan = new Map<number, string>();
+  /** The routes the current step settles on, at zoom s: while the step plays, each link keeps to the route it ends on
+   * where it can, rather than changing course as notes, load pills and other parts come and go around it; and a step
+   * played through ends on the routes it shows when opened directly. */
+  function endRoutes(s: number): { key: string; plan?: Map<number, string> } {
+    if (cur < 0) return { key: "" };
+    const which = JSON.stringify([cur, choices]);
+    if (which !== endFor || !endModel) { endFor = which; endModel = stateBefore(scene, cur + 1, choices); }
+    const end = endModel;
+    const at = routesFor(end, linkEls.filter((L) => linkWanted(L, end)), (id) => (end.nodes[id].visible ? spot(id, end) : undefined), s);
+    const key = JSON.stringify([at.nodes, at.links, narrow, fmt(s)]);
+    if (key !== endKey) { endKey = key; endPlan = new Map(at.run().map((r) => [r.id, r.pick])); }
+    return { key, plan: endPlan };
+  }
   function currentRoutes(): Map<LinkEl, Drawn> {
     const live = linkEls.filter((L) => pos[L.a] && pos[L.b] && (linkWanted(L) || (L.drawn > 0 && shown[L.a].visible && shown[L.b].visible)));
-    // the shapes come from where the parts are headed, at the zoom the camera is headed for
-    const sGoal = ovs(heading?.k ?? view.k);
-    const goal = routesFor(model, live, (id) => (pos[id] ? spot(id, model) : undefined), sGoal);
-    const gk = JSON.stringify([goal.nodes, goal.links, narrow, fmt(sGoal)]);
+    // the shapes come from where the parts are headed, at the zoom the camera is headed for, keeping where they can to
+    // the routes the step ends on
+    const sGoal = ovs(heading?.k ?? view.k), end = endRoutes(sGoal);
+    const goal = routesFor(model, live, (id) => (pos[id] ? spot(id, model) : undefined), sGoal, undefined, false, end.plan);
+    const gk = JSON.stringify([goal.nodes, goal.links, narrow, fmt(sGoal), end.key]);
     if (gk !== planKey) { planKey = gk; plan = new Map(goal.run().map((r) => [r.id, r.shape])); }
     const s = ov(), now = routesFor(model, live, (id) => pos[id], s, plan);
     const key = JSON.stringify([now.nodes, now.links, narrow, fmt(s), planKey]);
@@ -399,11 +418,14 @@ export function createStage(host: HTMLElement, scene: StageScene, options: Stage
       const rt = measure(rounded(r.pts, 12 * s));
       drawnRoutes.set(linkEls[r.id], { rt, gaps: r.under.map((x) => { const a = along(rt, x); return [a - g, a + g] as [number, number]; }), from: r.from, to: r.to, pts: r.pts });
     }
+    // what rides the links (messages' trails, traffic) follows them
+    following = true;
+    try { for (const f of followers) f(); } finally { following = false; }
     return drawnRoutes;
   }
   function route(a: string, b: string): Route {
     const L = linkEls.find((l) => l.a === a && l.b === b);
-    const known = L && currentRoutes().get(L);
+    const known = L && (following ? drawnRoutes : currentRoutes()).get(L);
     if (known) return known.rt;
     // a message between two parts with no link drawn between them
     const parts = routesFor(model, [], (id) => pos[id], ov()).nodes;
@@ -415,6 +437,16 @@ export function createStage(host: HTMLElement, scene: StageScene, options: Stage
     const link = scene.links.find((l) => (l.from === a && l.to === b) || (l.from === b && l.to === a));
     const base = link ? route(link.from, link.to) : route(a, b);
     return offset(!link || link.from === a ? base : measure([...base.pts].reverse()), 3 * ov());
+  }
+  /** A hop as the links run now: worked out again whenever the links' routes change, so what rides a link (a message,
+   * its trail, traffic) follows it when it changes course or its parts move. */
+  function follow(a: string, b: string): () => Route {
+    let key = "", rt: Route | null = null;
+    return () => {
+      if (!following) currentRoutes();
+      if (!rt || key !== drawnKey) { key = drawnKey; rt = hop(a, b); }
+      return rt;
+    };
   }
 
   const linkWanted = (L: LinkEl, m = model) => m.nodes[L.a].visible && m.nodes[L.b].visible && !(L.unless && m.nodes[L.unless].visible) && !m.waiting?.includes(linkKey(L.a, L.b));
@@ -813,12 +845,17 @@ export function createStage(host: HTMLElement, scene: StageScene, options: Stage
     restingPills = [];
     notesOn.clear();
     overlays.clear();
+    followers.clear();
     for (const stop of streams) stop();
     streams.clear();
   }
-  function trail(rt: Route, kind: FlowKind, group: SVGGElement = gTrails) {
+  /** A message's trail along a hop, drawn `f` of the way; it follows the hop's link if that changes course. */
+  function trail(get: () => Route, kind: FlowKind, group: SVGGElement = gTrails) {
     const p = el("path", { class: `trail k-${kind}`, d: "" }, group);
-    return (f: number) => p.setAttribute("d", f <= 0 ? "" : partial(rt, f));
+    let f = 0;
+    const draw = () => p.setAttribute("d", f <= 0 ? "" : partial(get(), f));
+    followers.add(draw);
+    return (to: number) => { f = to; draw(); };
   }
   const pillW = (label: string, dot: boolean) => Math.round((dot ? 26 : 16) + label.length * 6.3);
   function pillMarkup(g: SVGGElement, label: string, dot: boolean) {
@@ -908,8 +945,8 @@ export function createStage(host: HTMLElement, scene: StageScene, options: Stage
     try {
       for (let h = 0; h < e.path.length - 1; h++) {
         const from = e.path[h], to = e.path[h + 1];
-        const rt = hop(from, to);
-        const draw = trail(rt, kind);
+        const get = follow(from, to), rt = get();
+        const draw = trail(get, kind);
         const last = h === e.path.length - 2;
         // The pill rides between the two parts and stops short of the one it reaches; its trail runs port to port.
         const s0 = clearOf(rt, from, e.label, kind, false);
@@ -920,7 +957,8 @@ export function createStage(host: HTMLElement, scene: StageScene, options: Stage
         pk.o.x = p0.x; pk.o.y = p0.y; pk.o.sc = 0; pk.o.place(ov());
         const ride = pk;
         await tween(Math.max(160, (s1 - s0) / SPEED), tk, (p) => {
-          const q = s0 + (s1 - s0) * easeInOut(p), pt = at(rt, q);
+          // it rides the link as it runs now, the same share of the way along
+          const q = s0 + (s1 - s0) * easeInOut(p), now = get(), pt = at(now, (q / rt.total) * now.total);
           ride.o.x = pt.x; ride.o.y = pt.y;
           ride.o.sc = backOut(Math.min(1, p * 3.5));
           draw(q / rt.total); ride.o.place(ov());
@@ -947,9 +985,9 @@ export function createStage(host: HTMLElement, scene: StageScene, options: Stage
     // Reduced motion: the route is drawn and the message rests short of where it arrives.
     let last: { rt: Route; reach: number; from: string; to: string } | null = null;
     for (let h = 0; h < e.path.length - 1; h++) {
-      const rt = hop(e.path[h], e.path[h + 1]);
+      const get = follow(e.path[h], e.path[h + 1]), rt = get();
       const reach = e.lost && h === e.path.length - 2 ? 0.58 : 1;
-      trail(rt, e.kind ?? "request")(reach);
+      trail(get, e.kind ?? "request")(reach);
       last = { rt, reach, from: e.path[h], to: e.path[h + 1] };
     }
     if (!last) return;
@@ -1021,8 +1059,11 @@ export function createStage(host: HTMLElement, scene: StageScene, options: Stage
     for (const stop of streams) stop();
     streams.clear();
     gStreamTrails.innerHTML = "";
-    const routes = e.routes.map((r) => ({ ...r, w: r.w ?? 1, acc: 0, hops: r.path.slice(0, -1).map((a, i) => hop(a, r.path[i + 1])) }));
-    for (const r of [...routes].sort((a, b) => a.w - b.w)) r.hops.forEach((rt) => trail(rt, r.kind ?? "request", gStreamTrails)(1));
+    const routes = e.routes.map((r) => {
+      const gets = r.path.slice(0, -1).map((a, i) => follow(a, r.path[i + 1]));
+      return { ...r, w: r.w ?? 1, acc: 0, gets, get hops() { return gets.map((g) => g()); } };
+    });
+    for (const r of [...routes].sort((a, b) => a.w - b.w)) r.gets.forEach((get) => trail(get, r.kind ?? "request", gStreamTrails)(1));
     if (reduce) {
       for (const r of routes) for (const rt of r.hops) for (const f of [0.3, 0.7]) {
         const p = at(rt, rt.total * f);
@@ -1052,10 +1093,11 @@ export function createStage(host: HTMLElement, scene: StageScene, options: Stage
           if (Math.random() < 0.3) ring(pos[d.r.path[d.r.path.length - 1]], ringKind(d.r.kind));
           continue;
         }
+        const hops = d.r.hops;
         [-16, -8, 0].forEach((off, i) => {
           let s = Math.max(0, d.s + off), h = 0;
-          while (h < d.r.hops.length - 1 && s > d.r.hops[h].total) { s -= d.r.hops[h].total; h++; }
-          const p = at(d.r.hops[h], s), c = d.parts[i];
+          while (h < hops.length - 1 && s > hops[h].total) { s -= hops[h].total; h++; }
+          const p = at(hops[h], s), c = d.parts[i];
           c.setAttribute("cx", String(fmt(p.x))); c.setAttribute("cy", String(fmt(p.y))); c.setAttribute("r", String(fmt([2, 2.8, 3.8][i] * ov())));
         });
       }
