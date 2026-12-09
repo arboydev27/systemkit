@@ -13,12 +13,9 @@ for (const extension of [".ts", ".tsx"]) require.extensions[extension] = (module
 };
 
 const contentFiles = { scaling: "chapter", url: "url-shortener", notification: "notifications" };
-const teachingFiles = { url: "url", "news-feed": "news-feed" };
 const MIN_WORDS = 150, MAX_WORDS = 320, TARGET_MEAN = 170;
 
 const { quizIssues, longestOptionShare, MAX_LONGEST_SHARE } = require(path.join(root, "src/lib/quiz.ts"));
-const { spatialScene } = require(path.join(root, "src/lib/spatial-model.ts"));
-const { layoutSpatialScene, validateSpatialLesson } = require(path.join(root, "src/lib/spatial-layout.ts"));
 
 function exportEndingWith(module, suffix) {
   const key = Object.keys(module).find((name) => name.toLowerCase().endsWith(suffix));
@@ -59,47 +56,6 @@ function checkChapter(id) {
   }
   const share = longestOptionShare(questions);
   if (share > MAX_LONGEST_SHARE) problems.push(`correct option is the longest in ${Math.round(share * 100)}% of questions, keep it at or under ${MAX_LONGEST_SHARE * 100}%`);
-
-  // Diagram predictions are shown to learners too, so the same rules apply.
-  const teachingPath = path.join(root, "src/content/spatial-learning", `${teachingFiles[id] ?? id}.ts`);
-  const stems = new Set(questions.map((question) => question.prompt.trim().toLowerCase()));
-  if (!fs.existsSync(teachingPath)) problems.push(`missing ${path.relative(root, teachingPath)}`);
-  else {
-    const teaching = exportEndingWith(require(teachingPath), "teachingcontent");
-    for (const [diagramId, lesson] of Object.entries(teaching)) {
-      for (const prediction of lesson.predictions) {
-        for (const issue of quizIssues(prediction)) problems.push(`prediction ${prediction.id}: ${issue}`);
-        if (stems.has(prediction.prompt.trim().toLowerCase())) problems.push(`prediction ${prediction.id}: prompt repeats a quiz question`);
-      }
-      const scenePath = path.join(root, "src/content/diagrams", `${id}.json`);
-      if (fs.existsSync(scenePath)) {
-        const raw = JSON.parse(fs.readFileSync(scenePath, "utf8"))[diagramId];
-        if (!raw) { problems.push(`${diagramId}: teaching content has no matching diagram`); continue; }
-        try {
-          const lessonId = steps.find((step) => step.diagramId === diagramId)?.id ?? diagramId;
-          validateSpatialLesson({ scene: layoutSpatialScene(id, lessonId, spatialScene(diagramId, raw, 104), lesson), content: lesson });
-        } catch (error) { problems.push(`${diagramId}: ${error.message}`); }
-      }
-    }
-    const missing = steps.filter((step) => !teaching[step.diagramId]);
-    for (const step of missing) problems.push(`${step.id}: no teaching content for diagram ${step.diagramId}`);
-  }
-
-  const scenePath = path.join(root, "src/content/diagrams", `${id}.json`);
-  if (fs.existsSync(scenePath)) {
-    const scenes = JSON.parse(fs.readFileSync(scenePath, "utf8"));
-    for (const step of steps) if (!scenes[step.diagramId]) problems.push(`${step.id}: no diagram ${step.diagramId}`);
-    for (const [diagramId, scene] of Object.entries(scenes)) {
-      if (!["flow", "comparison"].includes(scene.kind)) problems.push(`${diagramId}: kind must be flow or comparison`);
-      if (scene.items?.length !== 4) problems.push(`${diagramId}: needs exactly 4 items`);
-      for (const item of scene.items ?? []) {
-        if (item.title.length > 20) problems.push(`${diagramId}: item title "${item.title}" is over 20 characters`);
-        if (item.detail.length > 28) problems.push(`${diagramId}: item detail "${item.detail}" is over 28 characters`);
-      }
-      if (scene.title.length > 60) problems.push(`${diagramId}: title is over 60 characters`);
-      if (scene.note.length > 90) problems.push(`${diagramId}: note is over 90 characters`);
-    }
-  }
 
   const challengeDir = path.join(root, "src/content/challenges");
   if (fs.existsSync(challengeDir)) {

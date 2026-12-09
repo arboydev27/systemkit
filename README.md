@@ -6,12 +6,11 @@ Learn system design by making the decisions: predict what breaks, run the number
 
 ## What's inside
 
-- **Lessons:** a path from how to approach a design, through how data behaves, to complete product designs.
+- **Lessons:** a path from how to approach a design, through how data behaves, to complete product designs, each with an animated stage that plays the system step by step.
 - **Labs:** small computed models where you call the outcome first, each at its own URL.
 - **Design challenges:** a full design with an optional timer and a requirement that changes partway through, then worked approaches to compare, or a prompt for your own chatbot.
 - **Estimation drills:** fresh numbers each time, checked against a worked answer.
 - **Spaced review:** five-minute sessions that bring back what you studied.
-- **3D diagrams:** an optional walkthrough of each lesson's diagram.
 
 There are no accounts. Progress stays in the browser, and a backup file moves it between devices.
 
