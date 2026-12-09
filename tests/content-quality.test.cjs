@@ -14,7 +14,6 @@ const { chapters, coursePartTitles, goalPaths } = require('../src/content/chapte
 const { designChallenges } = require('../src/content/challenges/index.ts');
 const { labs } = require('../src/content/labs.ts');
 const { reviewVariations } = require('../src/content/review.ts');
-const { getSpatialLesson } = require('../src/lib/spatial-learning.ts');
 const { correctIsStrictlyLongest, longestOptionShare, MAX_LONGEST_SHARE, optionOrder, quizIssues } = require('../src/lib/quiz.ts');
 
 const allQuestions = chapters.flatMap(chapter => chapter.questions);
@@ -26,11 +25,8 @@ test('no chapter lets a learner pass by picking the longest option', () => {
   assert.ok(score <= 0.3, `across the course the longest option is correct ${Math.round(score * 100)}% of the time`);
 });
 
-test('every checkpoint and diagram prediction meets the option rules', () => {
+test('every checkpoint meets the option rules', () => {
   for (const question of allQuestions) assert.deepEqual(quizIssues(question), [], question.id);
-  for (const chapter of chapters) for (const step of chapter.steps) {
-    for (const prediction of getSpatialLesson(chapter.id, step.diagramId).content.predictions) assert.deepEqual(quizIssues(prediction), [], prediction.id);
-  }
 });
 
 test('the correct answer is spread evenly across displayed positions', () => {
@@ -39,15 +35,6 @@ test('the correct answer is spread evenly across displayed positions', () => {
   for (const count of positions) {
     const share = count / allQuestions.length;
     assert.ok(share > 0.17 && share < 0.33, `positions ${positions}`);
-  }
-});
-
-test('diagram predictions ask something other than the checkpoints', () => {
-  for (const chapter of chapters) {
-    const stems = new Set(chapter.questions.map(question => question.prompt.trim().toLowerCase()));
-    for (const step of chapter.steps) for (const prediction of getSpatialLesson(chapter.id, step.diagramId).content.predictions) {
-      assert.ok(!stems.has(prediction.prompt.trim().toLowerCase()), prediction.id);
-    }
   }
 });
 

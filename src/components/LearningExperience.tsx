@@ -21,7 +21,6 @@ import {
 import { chapterHref, lessonHref } from "@/lib/links";
 import { LessonSearch } from "./LessonSearch";
 import { CopyLessonLink } from "./CopyLessonLink";
-import { DiagramView } from "./DiagramView";
 import { StagePlayer } from "./lesson-stage/StagePlayer";
 import { InlineText } from "./InlineText";
 import { AnalyticsSettingsButton } from "./site/AnalyticsConsent";
@@ -363,9 +362,14 @@ export function LearningExperience({ chapter, step, questions, outline, nextChap
             <div className="lesson-number" aria-hidden="true">{padded(activeIndex)}</div>
           </div>
 
-          <DiagramView chapterId={chapter.id} diagramId={step.diagramId} heading={chapter.diagramHeading}>
-            <StagePlayer chapter={chapter.id} id={step.diagramId} title={step.title} />
-          </DiagramView>
+          <section className="diagram-section is-stage" aria-labelledby="diagram-heading">
+            <div className="section-heading-row">
+              <div><span className="section-kicker">SYSTEM VIEW</span><h2 id="diagram-heading">{chapter.diagramHeading}</h2></div>
+            </div>
+            <div className="diagram-stage">
+              <StagePlayer chapter={chapter.id} id={step.diagramId} title={step.title} />
+            </div>
+          </section>
 
           {Lab ? <Lab /> : null}
 
